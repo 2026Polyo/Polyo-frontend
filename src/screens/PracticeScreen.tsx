@@ -24,6 +24,7 @@ import {
   type GameThemeId,
 } from "../features/themes";
 import { useThemeAudio } from "../hooks/useThemeAudio";
+import { useComboStep } from "../hooks/useComboStep";
 import type { Board as BoardState, PieceInstance } from "../types";
 import { cloneBoard } from "../utils/boardUtils";
 import { createPieceInstance } from "../utils/pieceUtils";
@@ -119,6 +120,8 @@ export default function PracticeScreen({
   const clearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const feedbackId = useRef(0);
   const audio = useThemeAudio(themeId, audioReady);
+  // Practice never breaks the combo, so the sound keeps escalating until the screen closes.
+  const comboStep = useComboStep();
   const selection = usePieceSelection({
     augmentChoiceOpen: false,
     availablePieces: pieces,
@@ -151,13 +154,14 @@ export default function PracticeScreen({
   }, [selectedPiece, selection.clearSelection]);
   const playEffect = useEffectEvent(
     ({ boardFeedback, lines }: PracticeEffect) => {
-      audio.playPlacement(boardFeedback.placed[0]?.color);
+      audio.play("placement", { color: boardFeedback.placed[0]?.color });
       if (lines)
-        audio.playClearFeedback(
-          lines,
-          boardFeedback.cleared.length,
-          boardFeedback.cleared,
-        );
+        audio.play("clear", {
+          cleared: lines,
+          removedCells: boardFeedback.cleared.length,
+          cells: boardFeedback.cleared,
+          comboStep: comboStep.advance(lines),
+        });
     },
   );
 
