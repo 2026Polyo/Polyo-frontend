@@ -6,6 +6,7 @@ import {
 } from "../features/themes";
 import { preloadMinecraftOriginalAudio } from "../features/themes";
 import { preloadThemeFiles } from "../features/themes";
+import { getAudioContext } from "../features/audio";
 import { useGameAudio, type GameAudio } from "./useGameAudio";
 
 /** UI, game-over, clear voice and combo cues are shared; only field cues are replaced. */
@@ -31,13 +32,13 @@ export function routeThemeAudio(
 
 export function useThemeAudio(themeId: GameThemeId, active = true): GameAudio {
   const theme = getGameTheme(themeId);
-  // Unlock this one context from the start-screen gesture, before entering play.
-  const context = useRef<AudioContext | null>(null);
-  const shared = useGameAudio(true, context);
+  // Shared and themed cues use the app-wide context, so the start-screen gesture unlocks both.
+  const shared = useGameAudio();
   const player = useRef<ThemeAudioPlayer | null>(null);
   useEffect(() => {
-    const ctx = context.current;
-    if (active || !ctx) return;
+    if (active) return;
+    const ctx = getAudioContext();
+    if (!ctx) return;
     const cue = theme.sounds.placement;
     if (cue?.kind === "minecraft")
       void preloadMinecraftOriginalAudio(ctx).catch(() => undefined);
@@ -45,8 +46,9 @@ export function useThemeAudio(themeId: GameThemeId, active = true): GameAudio {
       void preloadThemeFiles(ctx, cue);
   }, [active, theme]);
   useEffect(() => {
-    const ctx = context.current;
-    if (!active || theme.soundMode !== "custom" || !ctx) return;
+    if (!active || theme.soundMode !== "custom") return;
+    const ctx = getAudioContext();
+    if (!ctx) return;
     try {
       const audio = createThemeAudioPlayer(ctx, theme.sounds);
       player.current = audio;

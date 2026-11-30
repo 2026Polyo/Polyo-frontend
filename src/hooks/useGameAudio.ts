@@ -1,5 +1,10 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef } from "react";
 import type { FeedbackCell } from "../features/themes";
+import {
+  getAudioContext,
+  loadAudioBuffer,
+  resumeAudioContext,
+} from "../features/audio";
 import trackSound from "../asset/sound/track.mp3";
 import popSound from "../asset/sound/pop.mp3";
 import popupSound from "../asset/sound/popup.mp3";
@@ -49,12 +54,8 @@ export interface GameAudio {
   playPopup: () => void;
 }
 
-export function useGameAudio(
-  enabled = true,
-  sharedContext?: RefObject<AudioContext | null>,
-): GameAudio {
-  const ownContext = useRef<AudioContext | null>(null);
-  const ctxRef = sharedContext ?? ownContext;
+export function useGameAudio(enabled = true): GameAudio {
+  const ctxRef = useRef<AudioContext | null>(null);
   const trackRef = useRef<AudioBuffer | null>(null);
   const popRef = useRef<AudioBuffer | null>(null);
   const popupRef = useRef<AudioBuffer | null>(null);
@@ -66,22 +67,13 @@ export function useGameAudio(
   const gameOverRef = useRef<AudioBuffer | null>(null);
 
   useEffect(() => {
-    if (!enabled || typeof AudioContext === "undefined") return;
-    let ctx: AudioContext;
-    try {
-      ctx = new AudioContext();
-    } catch {
-      return;
-    }
+    if (!enabled) return;
+    const ctx = getAudioContext();
+    if (!ctx) return;
     let disposed = false;
     ctxRef.current = ctx;
-    const decode = (url: string) =>
-      fetch(url)
-        .then((res) => {
-          if (!res.ok) throw new Error("Audio unavailable");
-          return res.arrayBuffer();
-        })
-        .then((buf) => ctx.decodeAudioData(buf));
+    // Cached per context, so remounting a screen reuses the decoded buffers.
+    const decode = (url: string) => loadAudioBuffer(ctx, url);
     decode(trackSound)
       .then((decoded) => {
         if (!disposed) trackRef.current = decoded;
@@ -123,9 +115,10 @@ export function useGameAudio(
       })
       .catch(() => undefined);
 
+    // The shared context stays open; only this hook's references are dropped.
     return () => {
       disposed = true;
-      if (ctxRef.current === ctx) ctxRef.current = null;
+      ctxRef.current = null;
       trackRef.current =
         popRef.current =
         popupRef.current =
@@ -135,9 +128,8 @@ export function useGameAudio(
       greatRef.current = [];
       excellentRef.current = [];
       comboRef.current = [];
-      ctx.close().catch(() => undefined);
     };
-  }, [enabled, ctxRef]);
+  }, [enabled]);
 
   function play(buffer: AudioBuffer | null | undefined) {
     const ctx = ctxRef.current;
@@ -150,8 +142,7 @@ export function useGameAudio(
 
   function resume() {
     // Browsers start the context suspended until a user gesture occurs.
-    if (ctxRef.current?.state === "suspended")
-      ctxRef.current.resume().catch(() => undefined);
+    if (ctxRef.current) resumeAudioContext();
   }
 
   function playPop() {
