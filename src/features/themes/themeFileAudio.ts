@@ -1,7 +1,5 @@
-import type { ThemeSoundCue } from "./gameThemes";
 import { loadAudioBuffer } from "../audio/bufferCache";
-
-type FileCue = Extract<ThemeSoundCue, { kind: "file" | "files" }>;
+import type { FileCue } from "../audio/types";
 
 /** Share decoded assets, while playback and variation order stay player-local. */
 export async function preloadThemeFiles(

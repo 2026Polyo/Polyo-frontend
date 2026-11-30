@@ -5,8 +5,8 @@
  */
 let context: AudioContext | null = null;
 
-/** sfx: placement, clear, combo, UI. voice: spoken clear praise. Both feed master. */
-export type AudioBusName = "sfx" | "voice";
+import type { AudioBusName } from "./types";
+
 type AudioBuses = Record<AudioBusName | "master", GainNode>;
 let buses: AudioBuses | null = null;
 

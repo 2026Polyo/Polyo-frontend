@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import { MINECRAFT_MATERIALS } from "./minecraftMaterials";
 import { colorClass } from "../../mocks/gameData";
 import type { ThemeSynthPreset } from "./themeSoundSynthesis";
+import type { FileSoundCue, FilesSoundCue } from "../audio/types";
 
 export type GameThemeId =
   | "theme_classic"
@@ -13,14 +14,10 @@ export type GameThemeId =
   | "theme_cat";
 export type ThemeSoundEvent = "placement" | "clear";
 
+/** File cues share the audio module's shape; themed cues always play on the sfx bus. */
 export type ThemeSoundCue =
-  | {
-      kind: "file";
-      src: string;
-      volume: number;
-      playbackRates?: readonly number[];
-    }
-  | { kind: "files"; sources: readonly string[]; volume: number; rate?: number }
+  | Omit<FileSoundCue, "bus">
+  | Omit<FilesSoundCue, "bus">
   | {
       kind: "synth";
       preset: ThemeSynthPreset;

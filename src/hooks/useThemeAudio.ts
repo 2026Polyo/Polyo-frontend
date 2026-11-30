@@ -7,7 +7,7 @@ import {
 import { preloadMinecraftOriginalAudio } from "../features/themes";
 import { preloadThemeFiles } from "../features/themes";
 import { getAudioBus, getAudioContext } from "../features/audio";
-import { useGameAudio, type GameAudio } from "./useGameAudio";
+import { createPlay, useGameAudio, type GameAudio } from "./useGameAudio";
 
 /** UI, game-over, clear voice and combo cues are shared; only field cues are replaced. */
 export function routeThemeAudio(
@@ -16,17 +16,23 @@ export function routeThemeAudio(
   customFields: boolean,
 ): GameAudio {
   return {
-    ...shared,
-    playPlacement: (color) => {
-      const player = customFields ? getPlayer() : null;
-      if (player) player.play("placement", 1, { color });
-      else shared.playPlacement();
-    },
-    playClearFeedback: (cleared, removedCells = cleared, cells) => {
-      shared.playClearFeedback(cleared);
-      if (customFields && removedCells > 0)
-        getPlayer()?.play("clear", Math.max(1, cleared), { cells });
-    },
+    resume: shared.resume,
+    play: createPlay((sound) => {
+      if (sound.event === "placement") {
+        const player = customFields ? getPlayer() : null;
+        if (player) player.play("placement", 1, { color: sound.detail?.color });
+        else shared.play("placement", sound.detail);
+        return;
+      }
+      if (sound.event === "clear") {
+        shared.play("clear", sound.detail);
+        const { cleared, removedCells = cleared, cells } = sound.detail;
+        if (customFields && removedCells > 0)
+          getPlayer()?.play("clear", Math.max(1, cleared), { cells });
+        return;
+      }
+      shared.play(sound.event);
+    }),
   };
 }
 
@@ -39,11 +45,13 @@ export function useThemeAudio(themeId: GameThemeId, active = true): GameAudio {
     if (active) return;
     const ctx = getAudioContext();
     if (!ctx) return;
-    const cue = theme.sounds.placement;
-    if (cue?.kind === "minecraft")
-      void preloadMinecraftOriginalAudio(ctx).catch(() => undefined);
-    if (cue?.kind === "file" || cue?.kind === "files")
-      void preloadThemeFiles(ctx, cue);
+    // Warm every themed cue (not just placement) so the first clear is not dropped while loading.
+    for (const cue of Object.values(theme.sounds)) {
+      if (cue?.kind === "minecraft")
+        void preloadMinecraftOriginalAudio(ctx).catch(() => undefined);
+      if (cue?.kind === "file" || cue?.kind === "files")
+        void preloadThemeFiles(ctx, cue);
+    }
   }, [active, theme]);
   useEffect(() => {
     if (!active || theme.soundMode !== "custom") return;
