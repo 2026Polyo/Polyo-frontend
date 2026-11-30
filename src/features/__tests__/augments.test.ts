@@ -10,9 +10,10 @@ import {
   getNextAugmentScore,
   getNextAugmentStateAfterPlacement,
   getRerollCount,
-  getRerollReplacementMode
+  getRerollReplacementMode,
+  isAugmentLimitReached
 } from "../augments";
-import { REROLL_MAX_LEVEL } from "../../mocks/augmentData";
+import { AUGMENT_MAX_TOTAL_LEVEL, REROLL_MAX_LEVEL } from "../../mocks/augmentData";
 import type { PieceInstance } from "../../types";
 
 function piece(cellCount: number): PieceInstance {
@@ -227,5 +228,17 @@ describe("bonus reward deferral", () => {
     expect(shouldOfferAugmentChoice(state, dueScore, true)).toBe(false);
     expect(shouldOfferAugmentChoice(state, dueScore, false)).toBe(true);
     expect(shouldOfferAugmentChoice(state, state.nextChoiceScore - 1, false)).toBe(false);
+  });
+});
+
+describe("normal-mode growth cap", () => {
+  it("reaches the limit once total augment levels hit AUGMENT_MAX_TOTAL_LEVEL", () => {
+    let state = createInitialAugmentState();
+    for (let i = 0; i < AUGMENT_MAX_TOTAL_LEVEL - 1; i += 1) {
+      state = chooseAugment(state, "placement-score", 0);
+    }
+    expect(isAugmentLimitReached(state)).toBe(false);
+    state = chooseAugment(state, "clear-score", 0);
+    expect(isAugmentLimitReached(state)).toBe(true);
   });
 });

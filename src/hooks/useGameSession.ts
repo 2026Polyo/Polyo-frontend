@@ -19,6 +19,7 @@ import {
   getComboCorrectionBias,
   getNextAugmentStateAfterPlacement,
   getTotalAugmentLevels,
+  isAugmentLimitReached,
   shouldOfferAugmentChoice,
 } from "../features/augments";
 import {
@@ -627,10 +628,13 @@ export function useGameSession(
     )
       return;
     if (!shouldOfferAugmentChoice(augmentState, score, bonusActive)) return;
-    clearSelection();
     const specialDue =
       Math.floor(getTotalAugmentLevels(augmentState) / GHOST_AUGMENT_INTERVAL) >
       specialsGranted;
+    // Growth cap: past the total augment budget, only a special reward already earned
+    // by the last augments is still handed out; otherwise no choice window opens.
+    if (!specialDue && isAugmentLimitReached(augmentState)) return;
+    clearSelection();
     const effectRemainingMs =
       clearEffectEndsAtRef.current - performance.now();
     const timer = setTimeout(() => {
