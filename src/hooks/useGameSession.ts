@@ -67,6 +67,7 @@ import { useHardGameRequest } from "./useHardGameRequest";
 import { useComboEffect } from "./useComboEffect";
 import { useDeckBuilderState } from "./useDeckBuilderState";
 import { useThemeAudio } from "./useThemeAudio";
+import { useComboStep } from "./useComboStep";
 import { useItemSystem } from "./useItemSystem";
 import { usePieceSelection } from "./usePieceSelection";
 import { usePulseLabel } from "./usePulseLabel";
@@ -290,6 +291,7 @@ export function useGameSession(
   const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoUndoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const audio = useThemeAudio(themeId, gamePhase === "playing");
+  const comboStep = useComboStep();
   const reducedMotion = useReducedMotion();
   // 줄 제거 연출(테마 이펙트·제거 라벨)이 끝나는 시각. 증강 선택은 이 시각 이후에 연다.
   const clearEffectEndsAtRef = useRef(0);
@@ -311,7 +313,7 @@ export function useGameSession(
 
   function playPop() {
     audio.resume();
-    audio.playPop();
+    audio.play("pop");
   }
 
   const availablePieces = tray.filter((p): p is PieceInstance => p !== null);
@@ -577,7 +579,7 @@ export function useGameSession(
   ]);
 
   useEffect(() => {
-    if (gameOver) audio.playGameOver();
+    if (gameOver) audio.play("gameOver");
   }, [gameOver]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -602,15 +604,15 @@ export function useGameSession(
   }, [gameMode, gameOver, isPlaying, score]);
 
   useEffect(() => {
-    if (augmentChoiceOpen) audio.playPopup();
+    if (augmentChoiceOpen) audio.play("popup");
   }, [augmentChoiceOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (rewardPiece) audio.playPopup();
+    if (rewardPiece) audio.play("popup");
   }, [rewardPiece]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (specialChoices) audio.playPopup();
+    if (specialChoices) audio.play("popup");
   }, [specialChoices]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -696,7 +698,7 @@ export function useGameSession(
     setStartDeckOpen(false);
     setSettingsOpen(false);
     resetItems();
-    audio.resetComboSound();
+    comboStep.reset();
   }
 
   function resetGame(
@@ -925,7 +927,7 @@ export function useGameSession(
     confirmedTray?: Tray,
   ) {
     audio.resume();
-    audio.playPlacement(piece.color);
+    audio.play("placement", { color: piece.color });
 
     const outcome = resolvePlacement({
       augmentState: scoringAugmentState,
@@ -949,11 +951,12 @@ export function useGameSession(
       outcome.clearingCells,
       outcome.cleared,
     );
-    audio.playClearFeedback(
-      outcome.cleared,
-      outcome.clearingCells.size,
-      feedback.cleared,
-    );
+    audio.play("clear", {
+      cleared: outcome.cleared,
+      removedCells: outcome.clearingCells.size,
+      cells: feedback.cleared,
+      comboStep: comboStep.advance(outcome.cleared),
+    });
     setBoardFeedback(feedback);
     const clearTier = getClearTier(outcome.cleared);
     if (clearTier) pulseClearLabel(CLEAR_TIER_LABEL[clearTier]);
@@ -998,7 +1001,7 @@ export function useGameSession(
     ) as Tray;
     const trayCompleted = updatedTray.every((p) => !p);
     const trayClearedLine = augmentState.trayClearedLine || outcome.cleared > 0;
-    if (trayCompleted && !trayClearedLine) audio.resetComboSound();
+    if (trayCompleted && !trayClearedLine) comboStep.reset();
     const previousBonus = bonusTimeRef.current;
     const refreshedTray =
       confirmedTray ??

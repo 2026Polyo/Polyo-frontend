@@ -32,6 +32,7 @@ import type { EmoteBubble } from "../../hooks/useEmoteBubbles";
 import { useComboEffect } from "../../hooks/useComboEffect";
 import { useEmoteBubbles } from "../../hooks/useEmoteBubbles";
 import { useGameAudio } from "../../hooks/useGameAudio";
+import { useComboStep } from "../../hooks/useComboStep";
 import { useMatchGame } from "../../hooks/useMatchGame";
 import { usePieceSelection } from "../../hooks/usePieceSelection";
 import { usePulseLabel } from "../../hooks/usePulseLabel";
@@ -165,6 +166,8 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
   const leaveControllerRef = useRef<AbortController | null>(null);
   useEffect(() => () => leaveControllerRef.current?.abort(), []);
   const audio = useGameAudio();
+  // Both players' clears share one combo sound that never resets during the match, as before.
+  const comboStep = useComboStep();
   const {
     label: clearLabel,
     pulseId: clearLabelId,
@@ -303,9 +306,12 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
     lastSignatureRef.current = signature;
     const move = game?.lastMove;
     if (!previous || !move || previous === signature) return undefined;
-    audio.playPlacement();
+    audio.play("placement");
     if (move.cleared === 0) return undefined;
-    audio.playClearFeedback(move.cleared);
+    audio.play("clear", {
+      cleared: move.cleared,
+      comboStep: comboStep.advance(move.cleared),
+    });
     if (move.userId === user.id) {
       const tier = getClearTier(move.cleared);
       if (tier) pulseClearLabel(CLEAR_TIER_LABEL[tier]);
@@ -323,7 +329,7 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
   // The server keeps the room after a game, so the active room stays saved: a refresh returns to it.
   useEffect(() => {
     if (game?.status !== "FINISHED") return;
-    audio.playGameOver();
+    audio.play("gameOver");
   }, [game?.status]);
 
   function handleCellClick(row: number, col: number) {

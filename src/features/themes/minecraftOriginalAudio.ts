@@ -1,5 +1,6 @@
 import bankUrl from "../../asset/sound/minecraft/originals.bin?url";
 import { MINECRAFT_AUDIO_BANK } from "../../asset/sound/minecraft/bank";
+import { reportAudioError } from "../audio/reportAudioError";
 import type {
   MinecraftSoundFamily,
   MinecraftSoundPreset,
@@ -83,6 +84,7 @@ export const preloadMinecraftOriginalAudio: MinecraftAudioLoader = (
     return { buffers, events: MINECRAFT_AUDIO_BANK.events };
   })().catch((error) => {
     if (banks.get(context) === promise) banks.delete(context);
+    reportAudioError("Minecraft audio bank", error);
     throw error;
   });
   banks.set(context, promise);

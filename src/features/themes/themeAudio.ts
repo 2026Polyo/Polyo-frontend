@@ -11,6 +11,7 @@ import {
   type MinecraftSoundPreset,
 } from "./minecraftSound";
 import { preloadThemeFiles } from "./themeFileAudio";
+import { playBuffer } from "../audio/playBuffer";
 import {
   getMinecraftOriginalEvent,
   preloadMinecraftOriginalAudio,
@@ -46,6 +47,7 @@ export function createThemeAudioPlayer(
   cues: Readonly<Record<ThemeSoundEvent, ThemeSoundCue | null>>,
   random: () => number = createVisualRandom(),
   loadMinecraft: MinecraftAudioLoader = preloadMinecraftOriginalAudio,
+  output: AudioNode = context.destination,
 ): ThemeAudioPlayer {
   let disposed = false,
     resuming = false;
@@ -204,22 +206,18 @@ export function createThemeAudioPlayer(
       ? Math.max(0, Math.min(1, cue.volume))
       : 0;
     for (const note of notes) {
-      const source = context.createBufferSource(),
-        gain = context.createGain();
-      source.buffer = buffers.get(note.key)!;
-      source.playbackRate.value = note.rate;
-      gain.gain.value = volume * note.gain;
-      source.connect(gain);
-      gain.connect(context.destination);
-      source.onended = () => {
-        group.delete(source);
-        source.disconnect();
-        gain.disconnect();
-        if (!group.size) active.delete(group);
-      };
-      group.add(source);
       // Web Audio owns the schedule; stopping a group also cancels future pickup notes.
-      source.start(now + note.delay);
+      const source = playBuffer(context, buffers.get(note.key)!, {
+        output,
+        gain: volume * note.gain,
+        rate: note.rate,
+        when: now + note.delay,
+        onEnded: () => {
+          group.delete(source);
+          if (!group.size) active.delete(group);
+        },
+      });
+      group.add(source);
     }
   }
   function flushPending() {
