@@ -1,9 +1,12 @@
 import { useEffect, useRef } from "react";
 import type { FeedbackCell } from "../features/themes";
 import {
+  getAudioBus,
   getAudioContext,
   loadAudioBuffer,
+  playBuffer,
   resumeAudioContext,
+  type AudioBusName,
 } from "../features/audio";
 import trackSound from "../asset/sound/track.mp3";
 import popSound from "../asset/sound/pop.mp3";
@@ -62,7 +65,8 @@ export function useGameAudio(enabled = true): GameAudio {
   const goodRef = useRef<AudioBuffer[]>([]);
   const greatRef = useRef<AudioBuffer[]>([]);
   const excellentRef = useRef<AudioBuffer[]>([]);
-  const comboRef = useRef<AudioBuffer[]>([]);
+  // Indexed by combo step; a slot is null when that one file failed to load.
+  const comboRef = useRef<(AudioBuffer | null)[]>([]);
   const comboStepRef = useRef(0);
   const gameOverRef = useRef<AudioBuffer | null>(null);
 
@@ -73,47 +77,47 @@ export function useGameAudio(enabled = true): GameAudio {
     let disposed = false;
     ctxRef.current = ctx;
     // Cached per context, so remounting a screen reuses the decoded buffers.
-    const decode = (url: string) => loadAudioBuffer(ctx, url);
-    decode(trackSound)
-      .then((decoded) => {
-        if (!disposed) trackRef.current = decoded;
-      })
-      .catch(() => undefined);
-    decode(popSound)
-      .then((decoded) => {
-        if (!disposed) popRef.current = decoded;
-      })
-      .catch(() => undefined);
-    decode(popupSound)
-      .then((decoded) => {
-        if (!disposed) popupRef.current = decoded;
-      })
-      .catch(() => undefined);
-    Promise.all([decode(goodM), decode(goodFm)])
-      .then((buffers) => {
-        if (!disposed) goodRef.current = buffers;
-      })
-      .catch(() => undefined);
-    Promise.all([decode(greatM), decode(greatFm)])
-      .then((buffers) => {
-        if (!disposed) greatRef.current = buffers;
-      })
-      .catch(() => undefined);
-    Promise.all([decode(excellentM), decode(excellentFm)])
-      .then((buffers) => {
-        if (!disposed) excellentRef.current = buffers;
-      })
-      .catch(() => undefined);
-    Promise.all(COMBO_SOUNDS.map(decode))
-      .then((buffers) => {
-        if (!disposed) comboRef.current = buffers;
-      })
-      .catch(() => undefined);
-    decode(gameOverSound)
-      .then((decoded) => {
-        if (!disposed) gameOverRef.current = decoded;
-      })
-      .catch(() => undefined);
+    // Failures are reported by the cache and leave only that slot empty.
+    const loadOne = (url: string, assign: (buffer: AudioBuffer) => void) =>
+      loadAudioBuffer(ctx, url).then(
+        (buffer) => {
+          if (!disposed) assign(buffer);
+        },
+        () => undefined,
+      );
+    const loadSlots = (
+      urls: readonly string[],
+      assign: (buffers: (AudioBuffer | null)[]) => void,
+    ) =>
+      Promise.allSettled(urls.map((url) => loadAudioBuffer(ctx, url))).then(
+        (results) => {
+          if (disposed) return;
+          assign(
+            results.map((result) =>
+              result.status === "fulfilled" ? result.value : null,
+            ),
+          );
+        },
+      );
+    const loadPool = (
+      urls: readonly string[],
+      assign: (buffers: AudioBuffer[]) => void,
+    ) =>
+      loadSlots(urls, (slots) =>
+        assign(slots.filter((buffer) => buffer !== null)),
+      );
+
+    loadOne(trackSound, (buffer) => (trackRef.current = buffer));
+    loadOne(popSound, (buffer) => (popRef.current = buffer));
+    loadOne(popupSound, (buffer) => (popupRef.current = buffer));
+    loadPool([goodM, goodFm], (buffers) => (goodRef.current = buffers));
+    loadPool([greatM, greatFm], (buffers) => (greatRef.current = buffers));
+    loadPool(
+      [excellentM, excellentFm],
+      (buffers) => (excellentRef.current = buffers),
+    );
+    loadSlots(COMBO_SOUNDS, (buffers) => (comboRef.current = buffers));
+    loadOne(gameOverSound, (buffer) => (gameOverRef.current = buffer));
 
     // The shared context stays open; only this hook's references are dropped.
     return () => {
@@ -131,13 +135,13 @@ export function useGameAudio(enabled = true): GameAudio {
     };
   }, [enabled]);
 
-  function play(buffer: AudioBuffer | null | undefined) {
+  function play(
+    buffer: AudioBuffer | null | undefined,
+    bus: AudioBusName = "sfx",
+  ) {
     const ctx = ctxRef.current;
     if (!enabled || !ctx || ctx.state === "closed" || !buffer) return;
-    const src = ctx.createBufferSource();
-    src.buffer = buffer;
-    src.connect(ctx.destination);
-    src.start();
+    playBuffer(ctx, buffer, { output: getAudioBus(bus) ?? undefined });
   }
 
   function resume() {
@@ -163,7 +167,8 @@ export function useGameAudio(enabled = true): GameAudio {
           : tier === "excellent"
             ? excellentRef.current
             : null;
-    if (pool?.length) play(pool[Math.floor(Math.random() * pool.length)]);
+    if (pool?.length)
+      play(pool[Math.floor(Math.random() * pool.length)], "voice");
 
     if (cleared > 0 && comboRef.current.length === COMBO_SOUNDS.length) {
       play(

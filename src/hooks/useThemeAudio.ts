@@ -6,7 +6,7 @@ import {
 } from "../features/themes";
 import { preloadMinecraftOriginalAudio } from "../features/themes";
 import { preloadThemeFiles } from "../features/themes";
-import { getAudioContext } from "../features/audio";
+import { getAudioBus, getAudioContext } from "../features/audio";
 import { useGameAudio, type GameAudio } from "./useGameAudio";
 
 /** UI, game-over, clear voice and combo cues are shared; only field cues are replaced. */
@@ -50,7 +50,13 @@ export function useThemeAudio(themeId: GameThemeId, active = true): GameAudio {
     const ctx = getAudioContext();
     if (!ctx) return;
     try {
-      const audio = createThemeAudioPlayer(ctx, theme.sounds);
+      const audio = createThemeAudioPlayer(
+        ctx,
+        theme.sounds,
+        undefined,
+        undefined,
+        getAudioBus("sfx") ?? undefined,
+      );
       player.current = audio;
       return () => {
         audio.dispose();

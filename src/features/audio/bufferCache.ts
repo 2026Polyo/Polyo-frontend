@@ -1,3 +1,5 @@
+import { reportAudioError } from "./reportAudioError";
+
 /** Decoded audio is read-only, so one decode per URL is shared by every player on a context. */
 const buffersByContext = new WeakMap<
   AudioContext,
@@ -24,6 +26,7 @@ export function loadAudioBuffer(
     .then((bytes) => context.decodeAudioData(bytes))
     .catch((error: unknown) => {
       if (cache.get(url) === decoded) cache.delete(url);
+      reportAudioError(url, error);
       throw error;
     });
   cache.set(url, decoded);
