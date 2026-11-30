@@ -5,6 +5,7 @@ import {
   AUGMENT_DISCOUNT_PER_LEVEL,
   AUGMENT_IDS,
   AUGMENT_MAX_LEVELS,
+  AUGMENT_MAX_TOTAL_LEVEL,
   AUGMENT_SCORE_RATE,
   BOARD_PRESSURE_SCORE_BONUS,
   BOARD_PRESSURE_THRESHOLD,
@@ -159,6 +160,11 @@ export function getTotalAugmentLevels(augmentState: AugmentState): number {
     (total, id) => total + getAugmentLevel(augmentState, id),
     0,
   );
+}
+
+// True once the run has used up its total augment budget (AUGMENT_MAX_TOTAL_LEVEL).
+export function isAugmentLimitReached(augmentState: AugmentState): boolean {
+  return getTotalAugmentLevels(augmentState) >= AUGMENT_MAX_TOTAL_LEVEL;
 }
 
 // Chance (0–1) that placing a block spreads fill into nearby empty cells.
