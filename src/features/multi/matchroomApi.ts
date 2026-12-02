@@ -239,7 +239,8 @@ export function createMatchRoomApi({
         response.status !== (operation === "create" ? 201 : 200) ||
         !isRecord(result) ||
         result.success !== true ||
-        result.error !== null ||
+        // The server omits null fields, so a missing `error` means no error.
+        result.error != null ||
         !validate(result.data)
       ) {
         throw new MatchRoomApiError("INVALID_RESPONSE", unknownResult);

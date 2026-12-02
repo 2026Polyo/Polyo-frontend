@@ -124,7 +124,10 @@ function PlayerTimer({
   );
 }
 
-/** Changes exactly when some board changed, i.e. once per applied move. */
+/**
+ * Changes exactly when some board changed, i.e. once per applied move. The score is not shown in a match,
+ * but it still tells apart a move that clears back to the same board.
+ */
 function moveSignature(game: MatchGameState | null): string {
   return game
     ? game.players
@@ -133,7 +136,7 @@ function moveSignature(game: MatchGameState | null): string {
     : "";
 }
 
-// The match plays on the same board, tray, score and effects as solo mode; only the state comes from the server.
+// The match plays on the same board, tray and effects as solo mode, without a score; only the state comes from the server.
 function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
   const theme = useGameTheme();
   const emoteBubbles = useEmoteBubbles();
@@ -525,9 +528,6 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
                 <div className="match-player-heading">
                   <strong>{me.nickname}</strong>
                   <span className="match-player-tag">나</span>
-                  <span className="match-player-score">
-                    {me.score.toLocaleString()}점
-                  </span>
                 </div>
                 <div className="board-combo-stage">
                   <Board
@@ -573,9 +573,6 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
                 {timer}
                 <div className="match-player-heading">
                   <strong>{rival.nickname}</strong>
-                  <span className="match-player-score">
-                    {rival.score.toLocaleString()}점
-                  </span>
                   {!rival.connected && (
                     <span className="match-disconnected">
                       <WifiOff aria-hidden="true" size={14} />
@@ -690,19 +687,11 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
           aria-modal="true"
           aria-labelledby="match-result-title"
         >
-          <div className="game-over-score" aria-label="내 점수">
-            <span>{me.nickname}</span>
-            <strong>{me.score}</strong>
-          </div>
           <h2 id="match-result-title">{won ? "승리!" : "패배"}</h2>
           <p className="match-result-reason">
             {game.finishReason ? FINISH_REASON_LABELS[game.finishReason] : ""}
           </p>
           {trophyResult && <TrophyReward result={trophyResult} />}
-          <div className="game-over-best" aria-label="상대 점수">
-            <span>{rival.nickname}</span>
-            <strong>{rival.score}</strong>
-          </div>
           {leaveError && (
             <p className="match-result-error" role="alert">
               {leaveError}
