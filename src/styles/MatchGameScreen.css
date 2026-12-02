@@ -18,7 +18,7 @@
    a board (--match-chrome: top bar, board headings, tray, hint and padding). */
 .match-shell .game-area {
   --match-gap: 16px;
-  --match-chrome: 326px;
+  --match-chrome: 346px;
   --match-board: max(140px, min(560px, calc((100vw - 32px - var(--match-gap)) / 2), calc(100svh - var(--match-chrome))));
   min-width: 0;
   position: relative;
@@ -212,22 +212,41 @@
   50% { opacity: 0.45; }
 }
 
-/* ---------- Shared tray: six pieces ---------- */
+/* ---------- Shared tray ----------
+   The slot count comes from the server (five today), so the tray is a wrapping flex row rather
+   than a fixed grid: one row of equal slots on wide screens, and on narrow ones any short last
+   row is centered instead of leaving empty columns. --match-cell-max caps how big a piece gets. */
 .match-arena > .tray {
+  --match-cell-max: 32px;
+  align-content: center;
+  display: flex;
+  flex-wrap: wrap;
   grid-area: tray;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  justify-content: center;
   margin-top: 12px;
 }
 
+.match-arena > .tray > * {
+  flex: 1 1 0;
+}
+
 .match-shell .piece-preview {
-  height: 130px;
+  /* Each slot is a size container, so the piece inside is sized from the slot itself (cq units). */
+  container-type: size;
+  height: 150px;
   min-width: 0;
   padding: 6px;
 }
 
 .match-shell .piece-preview .mini-grid {
-  /* Pieces are at most 5 cells long either way (line-5), so slots are sized for 5 cells + 4 gaps. */
-  --mini-cell-size: 21px !important;
+  /* Each piece is sized to its own span (longest side, at least 3 cells) so it fills its slot:
+     the biggest cell for which span cells + (span - 1) gaps fit the slot both ways. */
+  --match-piece-span: max(var(--piece-span, 5), 3);
+  --mini-cell-size: max(8px, min(
+    var(--match-cell-max),
+    (100cqw - (var(--match-piece-span) - 1) * 2px) / var(--match-piece-span),
+    (100cqh - (var(--match-piece-span) - 1) * 2px) / var(--match-piece-span)
+  )) !important;
   --mini-cell-gap: 2px !important;
   gap: 2px;
 }
@@ -375,7 +394,7 @@
 
 @media (max-height: 820px) {
   .match-shell .game-area {
-    --match-chrome: 300px;
+    --match-chrome: 320px;
   }
 
   .match-shell .placement-hint {
@@ -391,7 +410,9 @@
 
   .match-shell .game-area {
     --match-gap: 8px;
-    --match-chrome: 316px;
+    /* Tray slot height; the tray takes two rows of it, the rest of the chrome is about 126px. */
+    --match-slot-h: clamp(96px, 28vw, 120px);
+    --match-chrome: calc(126px + 2 * var(--match-slot-h));
     --match-board: max(140px, min(560px, calc((100vw - 24px - var(--match-gap)) / 2), calc(100svh - var(--match-chrome))));
     width: 100%;
   }
@@ -428,21 +449,21 @@
   .match-player-heading strong { font-size: 0.85rem; }
   .match-player-heading span { font-size: 0.75rem; }
 
+  /* Three slots to a row; a shorter last row is centered. */
   .match-arena > .tray {
+    --match-cell-max: 28px;
     gap: 4px;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
     margin-top: 8px;
     padding: 4px;
   }
 
-  .match-shell .piece-preview {
-    /* Tall enough for the vertical 5-cell line: 5 cells + 4 gaps of 2px + 8px padding. */
-    height: calc(5 * clamp(13px, 4.2vw, 18px) + 16px);
-    padding: 4px;
+  .match-arena > .tray > * {
+    flex: 0 0 calc((100% - 2 * 4px) / 3);
   }
 
-  .match-shell .piece-preview .mini-grid {
-    --mini-cell-size: clamp(13px, 4.2vw, 18px) !important;
+  .match-shell .piece-preview {
+    height: var(--match-slot-h);
+    padding: 4px;
   }
 
   .match-shell .placement-hint {
@@ -552,26 +573,23 @@
   .match-player-heading strong { font-size: 0.85rem; }
   .match-player-heading span { font-size: 0.75rem; }
 
-  /* Tray column: 2 × 3 slots, as tall as a board and level with it. */
+  /* Tray column: 2 × 3 slots, as tall as a board and level with it; a lone last slot is centered. */
   .match-arena > .tray {
+    --match-cell-max: 28px;
     align-self: end;
     gap: 4px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(3, minmax(0, 1fr));
     height: var(--match-board);
     margin-top: 0;
     padding: 4px;
   }
 
-  .match-shell .piece-preview {
-    height: auto;
-    padding: 2px;
+  .match-arena > .tray > * {
+    flex: 0 0 calc((100% - 4px) / 2);
   }
 
-  .match-shell .piece-preview .mini-grid {
-    /* The biggest cell that still fits a 5-cell line in a slot a third of the board high:
-       ((board - tray padding/gaps 16px) / 3 - slot padding 4px - 4 gaps 8px) / 5, at most 16px. */
-    --mini-cell-size: max(9px, min(16px, calc(((var(--match-board) - 16px) / 3 - 12px) / 5))) !important;
+  .match-shell .piece-preview {
+    height: calc((100% - 2 * 4px) / 3);
+    padding: 2px;
   }
 
   .match-shell .placement-hint {
