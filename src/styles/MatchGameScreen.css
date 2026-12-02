@@ -178,10 +178,6 @@
   padding: 1px 7px;
 }
 
-.match-player-score {
-  margin-left: auto;
-}
-
 /* "MY TURN" uses the combo burst animation, fixed to the middle of the screen. */
 .match-shell .match-turn-burst {
   font-size: clamp(2.6rem, 9vw, 6rem);
