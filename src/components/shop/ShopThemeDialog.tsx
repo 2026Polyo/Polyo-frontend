@@ -133,7 +133,7 @@ export default function ShopThemeDialog({
                   void wallet.equip(equipped ? "theme_classic" : theme.themeId)
                 }
               >
-                {equipped ? "장착 완료" : "보유 테마 장착"}
+                {equipped ? "장착 취소" : "보유 테마 장착"}
               </button>
             ) : (
               <button
