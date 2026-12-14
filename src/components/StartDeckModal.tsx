@@ -167,7 +167,6 @@ function StartDeckModal({
                   key={id}
                   piece={templateById.get(id)!}
                   selected
-                  disabled={baseTotal <= 1}
                   onClick={() => onRemoveBase(id)}
                 />
               ))}
@@ -207,7 +206,7 @@ function StartDeckModal({
                     key={piece.id}
                     piece={piece}
                     selected={inDeck}
-                    disabled={inDeck ? baseTotal <= 1 : baseTotal >= maxBase}
+                    disabled={!inDeck && baseTotal >= maxBase}
                     onClick={() =>
                       inDeck ? onRemoveBase(piece.id) : onAddBase(piece.id)
                     }

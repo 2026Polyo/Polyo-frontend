@@ -72,12 +72,7 @@ export function useDeckBuilderState() {
   }
 
   function removeBaseBlock(id: string) {
-    const available = new Set(availableBaseIds);
-    setBaseLoadout((current) => {
-      const count = current.filter((entry) => available.has(entry)).length;
-      if (count <= 1) return current;
-      return current.filter((entry) => entry !== id);
-    });
+    setBaseLoadout((current) => current.filter((entry) => entry !== id));
   }
 
   function addSpecialToStash(piece: PieceTemplate) {

@@ -2,7 +2,6 @@ import { useEffect, useRef } from "react";
 import type { FeedbackCell } from "../features/themes";
 import {
   getAudioBus,
-  getAudioContext,
   getCueSources,
   loadAudioBuffer,
   pickCueNote,
@@ -10,6 +9,7 @@ import {
   resumeAudioContext,
   SHARED_CUES,
   type SharedSoundEvent,
+  whenAudioContextReady,
 } from "../features/audio";
 import { getClearTier, type ClearTier } from "../features/clearFeedback";
 
@@ -70,32 +70,33 @@ export function useGameAudio(enabled = true): GameAudio {
 
   useEffect(() => {
     if (!enabled) return;
-    const ctx = getAudioContext();
-    if (!ctx) return;
     let disposed = false;
-    ctxRef.current = ctx;
     const slots = slotsRef.current;
-    // Cached per context, so remounting a screen reuses the decoded buffers.
-    // Failures are reported by the cache and leave only that slot empty.
-    for (const [event, cue] of Object.entries(SHARED_CUES) as [
-      SharedSoundEvent,
-      (typeof SHARED_CUES)[SharedSoundEvent],
-    ][]) {
-      void Promise.allSettled(
-        getCueSources(cue).map((url) => loadAudioBuffer(ctx, url)),
-      ).then((results) => {
-        if (disposed) return;
-        slots.set(
-          event,
-          results.map((result) =>
-            result.status === "fulfilled" ? result.value : null,
-          ),
-        );
-      });
-    }
+    const cancel = whenAudioContextReady((ctx) => {
+      ctxRef.current = ctx;
+      // Cached per context, so remounting a screen reuses the decoded buffers.
+      // Failures are reported by the cache and leave only that slot empty.
+      for (const [event, cue] of Object.entries(SHARED_CUES) as [
+        SharedSoundEvent,
+        (typeof SHARED_CUES)[SharedSoundEvent],
+      ][]) {
+        void Promise.allSettled(
+          getCueSources(cue).map((url) => loadAudioBuffer(ctx, url)),
+        ).then((results) => {
+          if (disposed) return;
+          slots.set(
+            event,
+            results.map((result) =>
+              result.status === "fulfilled" ? result.value : null,
+            ),
+          );
+        });
+      }
+    });
 
     // The shared context stays open; only this hook's references are dropped.
     return () => {
+      cancel();
       disposed = true;
       ctxRef.current = null;
       slots.clear();

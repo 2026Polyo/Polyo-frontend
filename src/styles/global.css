@@ -158,16 +158,19 @@ textarea:focus {
   box-shadow: 0 0 0 4px hsl(200 92% 64% / 0.14);
 }
 
+/* Page content only slides in: a fade from opacity 0 keeps the browser from
+   counting it as painted, which delays Largest Contentful Paint until the end. */
 :where(
     .auth-card,
     .create-room-card,
     .ranking-card,
     .shop-products,
-    .multiplayer-panel,
-    .profile-panel,
-    .deck-panel,
-    .game-settings-menu
+    .multiplayer-panel
   ) {
+  animation: page-enter 260ms ease-out both;
+}
+
+:where(.profile-panel, .deck-panel, .game-settings-menu) {
   animation: card-enter 260ms ease-out both;
 }
 
@@ -208,6 +211,16 @@ dialog[open] {
 
   to {
     opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes page-enter {
+  from {
+    transform: translateY(8px) scale(0.99);
+  }
+
+  to {
     transform: translateY(0) scale(1);
   }
 }

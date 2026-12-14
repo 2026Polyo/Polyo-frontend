@@ -58,6 +58,34 @@ describe("app-wide audio context", () => {
   });
 });
 
+describe("deferred context creation", () => {
+  it("waits for the first user input, then serves later callers at once", async () => {
+    const target = new EventTarget();
+    vi.stubGlobal("window", target);
+    const construct = vi.fn(function (this: object) {
+      Object.assign(this, { state: "running", createGain: () => { throw Error("No gain"); } });
+    });
+    vi.stubGlobal("AudioContext", construct);
+    const { whenAudioContextReady } = await freshEngine();
+    const ready = vi.fn();
+    const cancelled = vi.fn();
+    whenAudioContextReady(ready);
+    whenAudioContextReady(cancelled)();
+    expect(construct).not.toHaveBeenCalled();
+
+    target.dispatchEvent(new Event("pointerdown"));
+    expect(construct).toHaveBeenCalledOnce();
+    expect(ready).toHaveBeenCalledOnce();
+    expect(cancelled).not.toHaveBeenCalled();
+
+    const late = vi.fn();
+    whenAudioContextReady(late);
+    expect(late).toHaveBeenCalledWith(ready.mock.calls[0][0]);
+    target.dispatchEvent(new Event("keydown"));
+    expect(construct).toHaveBeenCalledOnce();
+  });
+});
+
 describe("volume buses", () => {
   function stubContextWithGains() {
     const gains: { gain: { value: number }; connect: ReturnType<typeof vi.fn> }[] = [];

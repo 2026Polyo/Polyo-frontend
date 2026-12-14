@@ -10,7 +10,7 @@ import {
   getCurrentUser,
   type AuthUser,
 } from "../api";
-import AppShell from "./AppShell";
+import AppShell, { preloadHomeRouter } from "./AppShell";
 
 export default function AuthGate() {
   const navigate = useNavigate();
@@ -46,6 +46,8 @@ export default function AuthGate() {
       return cleanupAuthListeners;
     }
 
+    // Fetch the home screen code alongside the session check instead of after it.
+    void preloadHomeRouter().catch(() => undefined);
     void getCurrentUser()
       .then((currentUser) => {
         localStorage.setItem(AUTH_USER_KEY, JSON.stringify(currentUser));
