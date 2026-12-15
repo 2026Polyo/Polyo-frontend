@@ -29,7 +29,7 @@ export const PracticeStage = styled.section`
     padding: 12px;
     margin-bottom: 14px;
     color: var(--text-strong);
-    background: var(--surface-card);
+    background: var(--menu-paper);
     border: 1px solid var(--surface-card-border);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
@@ -51,8 +51,9 @@ export const PracticeStage = styled.section`
     min-height: 42px;
     padding: 6px 10px;
     color: var(--text-strong);
-    background: var(--surface-card-soft);
-    border: 1px solid var(--surface-card-border);
+    background: var(--menu-blue-button);
+    border: 1px solid #579ee5;
+    box-shadow: inset 0 0 0 2px #edfaff, 0 3px #72a9e2;
     border-radius: var(--radius-md);
     font: inherit;
   }
@@ -72,7 +73,7 @@ export const PracticeStage = styled.section`
     max-height: min(720px, calc(100dvh - 48px));
     padding: 16px;
     color: var(--text-strong);
-    background: var(--surface-card);
+    background: var(--menu-paper);
     border: 1px solid var(--surface-card-border);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
@@ -123,8 +124,9 @@ export const PracticeStage = styled.section`
     min-width: 0;
     padding: 6px;
     touch-action: pan-y;
-    background: var(--surface-card-soft);
-    border: 1px solid var(--surface-card-border);
+    background: var(--menu-blue-button);
+    border: 1px solid #579ee5;
+    box-shadow: inset 0 0 0 2px #edfaff, 0 3px #72a9e2;
     border-radius: var(--radius-md);
   }
 
@@ -214,7 +216,6 @@ export const PracticeHeader = styled.header`
   > h1 {
     grid-column: 2;
     margin: 0;
-    color: var(--text-strong);
     font-size: clamp(19px, 5vw, 28px);
     text-align: center;
     white-space: nowrap;

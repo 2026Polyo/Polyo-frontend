@@ -1,6 +1,8 @@
 import { Flag, Swords, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AuthUser } from "../../api";
+import ErrorMessage from "../../components/ErrorMessage";
+import { useReportedError } from "../../hooks/useReportedError";
 import { Board } from "../../components/game";
 import {
   EmoteIcon,
@@ -13,6 +15,7 @@ import RivalHeldPiece from "../../components/RivalHeldPiece";
 import { ThemeScope, useGameTheme } from "../../components/theme";
 import { CLEAR_HIGHLIGHT_MS, MAX_SNAP_DISTANCE } from "../../constants/config";
 import { CLEAR_TIER_LABEL, getClearTier } from "../../features/clearFeedback";
+import type { FeedbackCell } from "../../features/themes";
 import {
   EMPTY_CURSOR,
   FINISH_REASON_LABELS,
@@ -32,6 +35,7 @@ import type { EmoteBubble } from "../../hooks/useEmoteBubbles";
 import { useComboEffect } from "../../hooks/useComboEffect";
 import { useEmoteBubbles } from "../../hooks/useEmoteBubbles";
 import { useGameAudio } from "../../hooks/useGameAudio";
+import { useThemeAudio } from "../../hooks/useThemeAudio";
 import { useComboStep } from "../../hooks/useComboStep";
 import { useMatchGame } from "../../hooks/useMatchGame";
 import { usePieceSelection } from "../../hooks/usePieceSelection";
@@ -136,6 +140,22 @@ function moveSignature(game: MatchGameState | null): string {
     : "";
 }
 
+/** Cells my move cleared ("row-col" keys), colored from my board before the move or else the placed piece. */
+function clearedFeedbackCells(
+  keys: readonly string[],
+  before: BoardType | null,
+  placedColor: string | undefined,
+): FeedbackCell[] {
+  const cells: FeedbackCell[] = [];
+  for (const key of keys) {
+    const [row, col] = key.split("-").map(Number);
+    const color = before?.[row]?.[col] ?? placedColor;
+    if (Number.isInteger(row) && Number.isInteger(col) && color)
+      cells.push({ row, col, color });
+  }
+  return cells;
+}
+
 // The match plays on the same board, tray and effects as solo mode, without a score; only the state comes from the server.
 function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
   const theme = useGameTheme();
@@ -165,10 +185,17 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
   const rivalBoardRef = useRef<HTMLDivElement>(null);
   const arenaRef = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState(false);
-  const [leaveError, setLeaveError] = useState("");
+  const [leaveError, setLeaveError] = useReportedError();
   const leaveControllerRef = useRef<AbortController | null>(null);
   useEffect(() => () => leaveControllerRef.current?.abort(), []);
+  // My moves use my equipped theme's sounds; the rival's moves use the shared classic sounds,
+  // matching how their board is drawn. Inactive until the first state arrives so themed cues preload.
+  const myAudio = useThemeAudio(theme.id, game?.status === "PLAYING");
   const audio = useGameAudio();
+  // Color of the piece I last sent, for themes that pick a material sound by color.
+  const placedColorRef = useRef<string | undefined>(undefined);
+  // My board before the latest move, to recover the colors of the cells it cleared.
+  const prevMyBoardRef = useRef<BoardType | null>(null);
   // Both players' clears share one combo sound that never resets during the match, as before.
   const comboStep = useComboStep();
   const {
@@ -221,6 +248,7 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
   const onPlace = useCallback(
     (piece: PieceInstance, row: number, col: number) => {
       audio.resume();
+      placedColorRef.current = piece.color;
       setPlacing(true);
       match.place(piece.uid, row, col);
       clearSelectionRef.current();
@@ -307,15 +335,31 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
   useEffect(() => {
     const previous = lastSignatureRef.current;
     lastSignatureRef.current = signature;
+    const prevMyBoard = prevMyBoardRef.current;
+    prevMyBoardRef.current = me?.board ?? null;
     const move = game?.lastMove;
     if (!previous || !move || previous === signature) return undefined;
-    audio.play("placement");
+    const mine = move.userId === user.id;
+    const placedColor = mine ? placedColorRef.current : undefined;
+    if (mine) myAudio.play("placement", { color: placedColor });
+    else audio.play("placement");
     if (move.cleared === 0) return undefined;
-    audio.play("clear", {
+    const clear = {
       cleared: move.cleared,
       comboStep: comboStep.advance(move.cleared),
-    });
-    if (move.userId === user.id) {
+    };
+    if (mine)
+      myAudio.play("clear", {
+        ...clear,
+        removedCells: move.clearingCells.length,
+        cells: clearedFeedbackCells(
+          move.clearingCells,
+          prevMyBoard,
+          placedColor,
+        ),
+      });
+    else audio.play("clear", clear);
+    if (mine) {
       const tier = getClearTier(move.cleared);
       if (tier) pulseClearLabel(CLEAR_TIER_LABEL[tier]);
     }
@@ -362,7 +406,6 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
   async function leaveRoom() {
     if (leaving) return;
     setLeaving(true);
-    setLeaveError("");
     const controller = new AbortController();
     leaveControllerRef.current = controller;
     try {
@@ -388,14 +431,19 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
 
   // My own leave also closes my socket with ROOM_CLOSED; that one is not news to me.
   if (match.closedReason && !leaving) {
+    const leftRoom = match.closedReason === "LEFT_ROOM";
     return (
       <main
         className="create-room-screen menu-scene match-screen"
         data-game-theme={theme.id}
       >
-        <section className="match-waiting">
-          <h1>방이 닫혔어요.</h1>
-          <p role="alert">{ROOM_CLOSED_MESSAGES[match.closedReason]}</p>
+        <section className={leftRoom ? "match-waiting match-exited" : "match-waiting"}>
+          <p
+            className={leftRoom ? undefined : "error-message error-message-on-background"}
+            role={leftRoom ? "status" : "alert"}
+          >
+            {ROOM_CLOSED_MESSAGES[match.closedReason]}
+          </p>
           <button className="primary-action" onClick={onExit} type="button">
             방 목록으로
           </button>
@@ -411,8 +459,9 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
         data-game-theme={theme.id}
       >
         <section className="match-waiting">
-          <h1>대전에 접속하지 못했어요.</h1>
-          <p role="alert">{match.fatalError}</p>
+          <p className="error-message error-message-on-background" role="alert">
+            대전에 접속하지 못했어요. {match.fatalError}
+          </p>
           <button className="primary-action" onClick={onExit} type="button">
             방 목록으로
           </button>
@@ -465,7 +514,7 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
         <div className="match-corner-actions">
           <EmotePicker disabled={!match.connected} onPick={pickEmote} />
           <button
-            className="secondary-action match-forfeit"
+            className="secondary-action match-forfeit game-danger"
             onClick={match.forfeit}
             type="button"
           >
@@ -648,9 +697,7 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
           )}
         </div>
         {match.message && (
-          <p className="match-error" role="alert">
-            {match.message}
-          </p>
+          <ErrorMessage className="error-message-on-background match-error" error={match.message} />
         )}
         <p className="placement-hint" aria-live="polite">
           {!myTurn
@@ -692,11 +739,7 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
             {game.finishReason ? FINISH_REASON_LABELS[game.finishReason] : ""}
           </p>
           {trophyResult && <TrophyReward result={trophyResult} />}
-          {leaveError && (
-            <p className="match-result-error" role="alert">
-              {leaveError}
-            </p>
-          )}
+          {leaveError && <ErrorMessage error={leaveError} />}
           <div className="game-over-actions">
             {/* The room stays after a game: both go back to the waiting room to ready and start again. */}
             <button

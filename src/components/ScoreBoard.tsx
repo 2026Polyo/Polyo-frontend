@@ -55,12 +55,12 @@ function ScoreBoard({ best, score, previewGain }: ScoreBoardProps) {
   return (
     <>
       {best !== undefined && (
-        <div className="best-score-badge" aria-label={`Best score ${best}`}>
+        <div className="best-score-badge" aria-label={`최고 점수 ${best}`}>
           <Trophy size={20} aria-hidden="true" />
-          <strong>{best}</strong>
+          <strong>{best.toLocaleString("ko-KR")}</strong>
         </div>
       )}
-      <div className="score-row" aria-label="Current score">
+      <div className="score-row" aria-label="현재 점수">
         <div
           className={`score-box${showPreview ? " has-preview" : ""}`}
           // Characters on the line (score, plus "+gain" while previewing) so narrow screens can
@@ -68,15 +68,15 @@ function ScoreBoard({ best, score, previewGain }: ScoreBoardProps) {
           style={
             {
               "--score-chars":
-                String(displayedScore).length +
+                displayedScore.toLocaleString("ko-KR").length +
                 (showPreview
-                  ? String(lastPositiveGainRef.current).length + 1
+                  ? lastPositiveGainRef.current.toLocaleString("ko-KR").length + 1
                   : 0),
             } as React.CSSProperties
           }
         >
           <strong className={isCounting ? "is-counting" : ""}>
-            {displayedScore}
+            {displayedScore.toLocaleString("ko-KR")}
           </strong>
           <span
             className={`score-preview-gain${showPreview ? " is-visible" : ""}`}
@@ -87,7 +87,7 @@ function ScoreBoard({ best, score, previewGain }: ScoreBoardProps) {
                 : undefined
             }
           >
-            +{lastPositiveGainRef.current}
+            +{lastPositiveGainRef.current.toLocaleString("ko-KR")}
           </span>
         </div>
       </div>

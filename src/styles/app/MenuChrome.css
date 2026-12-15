@@ -1,10 +1,13 @@
-.menu-scene {
+:root {
   --menu-ink: #101b50;
   --menu-outline: #07318a;
   --menu-paper: linear-gradient(145deg, #fbfdff, #e1f1fc);
   --menu-paper-shadow: #005db946;
   --menu-blue-button: linear-gradient(160deg, #effaff, #b5dcf8);
   --menu-yellow-button: linear-gradient(165deg, #fff06a, #ffc62b 57%, #ffab16);
+}
+
+.menu-scene {
   background:
     radial-gradient(ellipse at 50% 25%, #15a8fa, transparent 70%),
     linear-gradient(#208dee, #38adf8);
@@ -21,4 +24,120 @@
 }
 .menu-scene[data-game-theme="theme_cat"] {
   background: linear-gradient(#f8aacc, #c0b7fa);
+}
+
+/* Shared menu controls. Theme-specific backgrounds stay on the scene. */
+.menu-title {
+  color: #f3fbff;
+  font-family: "Arial Rounded MT Bold", Nunito, system-ui, sans-serif;
+  font-size: clamp(34px, 6vw, 54px);
+  font-weight: 1000;
+  letter-spacing: -0.06em;
+  line-height: 1.18;
+  margin: 0;
+  paint-order: stroke fill;
+  text-shadow: 0 0.085em #002877, 0 0.035em #c9eafb;
+  -webkit-text-stroke: 0.115em var(--menu-outline);
+}
+
+.menu-button,
+.create-room-screen :is(.room-close, .room-copy, .secondary-action, .primary-action),
+.shop-pagination button,
+.shop-card-footer button,
+.shop-error-actions button {
+  align-items: center;
+  justify-content: center;
+  display: inline-flex;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 13px;
+  background: var(--menu-blue-button);
+  color: var(--menu-ink);
+  border: 1px solid #579ee5;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 2px #edfaff, 0 3px #72a9e2;
+  font-weight: 850;
+  cursor: pointer;
+}
+
+.menu-button.menu-primary,
+.create-room-screen .primary-action:not(.is-ready),
+.shop-shell .shop-purchase {
+  background: var(--menu-yellow-button);
+  border: 2px solid #ffa10a;
+  box-shadow: inset 0 0 0 2px #ffe361, 0 4px #e87908;
+  color: var(--menu-ink);
+  font-weight: 900;
+}
+
+.menu-button.menu-icon,
+.menu-scene .room-close,
+.shop-pagination button {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  padding: 0;
+}
+
+.menu-button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.menu-back {
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.menu-scene button:focus-visible,
+.menu-button:focus-visible {
+  outline: 3px solid var(--menu-outline);
+  outline-offset: 3px;
+}
+
+.menu-scene .ranking-card,
+.menu-scene .start-dialog,
+.profile-backdrop .profile-panel,
+.auth-shell .auth-card {
+  background: var(--menu-paper);
+  border: 2px solid white;
+  border-radius: clamp(19px, 4vw, 29px);
+  box-shadow: 0 10px 22px var(--menu-paper-shadow);
+  color: var(--menu-ink);
+}
+
+.auth-tabs,
+.ranking-tabs {
+  display: grid;
+  gap: 4px;
+  padding: 5px;
+  background: #d6edfc;
+  border: 1px solid #b8d8ec;
+  border-radius: 16px;
+}
+
+.auth-tabs button,
+.ranking-tab {
+  background: transparent;
+  border: 0;
+  border-radius: 11px;
+  color: #385e84;
+  font-weight: 850;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.auth-tabs button.active,
+.ranking-tab.is-active {
+  background: white;
+  box-shadow: 0 2px 4px #005db92b;
+  color: var(--menu-ink);
+}
+
+.is-spinning {
+  animation: refresh-spin 850ms linear infinite;
+}
+
+@keyframes refresh-spin {
+  to { transform: rotate(360deg); }
 }

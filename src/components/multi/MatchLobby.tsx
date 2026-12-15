@@ -17,6 +17,9 @@ import {
 } from "../../features/multi";
 import type { EmoteId, MatchRoomDetails } from "../../features/multi";
 import type { EmoteBubble } from "../../hooks/useEmoteBubbles";
+import { useReportedError } from "../../hooks/useReportedError";
+import type { ReportedError } from "../../utils/reportedError";
+import ErrorMessage from "../ErrorMessage";
 import EmoteIcon from "./EmoteIcon";
 import EmotePicker from "./EmotePicker";
 import "../../styles/CreateRoomScreen.css";
@@ -33,7 +36,7 @@ interface MatchLobbyProps {
   connectedUserIds: string[];
   readyUserIds: string[] | null;
   members?: Member[];
-  message: string;
+  message: ReportedError | null;
   messageCode: string;
   /** True while the leave request is in flight. */
   exiting?: boolean;
@@ -145,7 +148,8 @@ function MatchLobby({
   const [localReady, setLocalReady] = useState(false);
   const [startPending, setStartPending] = useState(false);
   const [lastEmoteAt, setLastEmoteAt] = useState<number | null>(null);
-  const [copyMessage, setCopyMessage] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useReportedError();
 
   const isHost = room.hostUserId === user.id;
   const knownMembers = members ?? room.members;
@@ -175,7 +179,7 @@ function MatchLobby({
   });
   const playerCount = rival ? 2 : 1;
   // Servers without the ready step answer READY/START/EMOTE with INVALID_MESSAGE; that is not the player's fault.
-  const visibleMessage = messageCode === "INVALID_MESSAGE" ? "" : message;
+  const visibleMessage = messageCode === "INVALID_MESSAGE" ? null : message;
 
   useEffect(() => {
     if (!startPending) return;
@@ -214,9 +218,11 @@ function MatchLobby({
   async function copyEntryCode() {
     try {
       await navigator.clipboard.writeText(room.entryCode);
-      setCopyMessage("입장 코드를 복사했어요.");
+      setCopied(true);
+      setCopyError(null);
     } catch {
-      setCopyMessage("복사하지 못했어요. 코드를 직접 선택해 복사해 주세요.");
+      setCopied(false);
+      setCopyError("복사하지 못했어요. 코드를 직접 선택해 복사해 주세요.");
     }
   }
 
@@ -226,7 +232,7 @@ function MatchLobby({
       data-game-theme={theme.id}
     >
       <header className="room-brand vs-lobby-header">
-        <span className="room-wordmark">POLYO</span>
+        <span className="room-wordmark menu-title">Polyo</span>
         <span className="room-mode-badge">1 : 1 대전</span>
       </header>
 
@@ -250,9 +256,13 @@ function MatchLobby({
             복사
           </button>
         </div>
-        <p aria-live="polite" className="vs-copy-message">
-          {copyMessage}
-        </p>
+        {copyError ? (
+          <ErrorMessage className="vs-copy-message" error={copyError} />
+        ) : (
+          <p aria-live="polite" className="vs-copy-message">
+            {copied ? "입장 코드를 복사했어요." : ""}
+          </p>
+        )}
       </section>
 
       <section aria-label="대전 상대" className="vs-stage">
@@ -281,11 +291,7 @@ function MatchLobby({
 
       <div aria-live="polite" className="vs-status">
         {!connected ? "서버에 연결하는 중…" : action.hint}
-        {visibleMessage && (
-          <p className="vs-error" role="alert">
-            {visibleMessage}
-          </p>
-        )}
+        {visibleMessage && <ErrorMessage error={visibleMessage} />}
       </div>
 
       <footer className="vs-actions">

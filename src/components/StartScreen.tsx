@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
-import StartDeckModal from "./StartDeckModal";
 import MenuBlock from "./MenuBlock";
 import { Copy, LogOut, ShoppingCart, Trophy, UserRound } from "lucide-react";
-import type { GameMode, PieceTemplate } from "../types";
+import type { GameMode } from "../types";
 import type { HardGameRequest } from "../hooks/useHardGameRequest";
+import ErrorMessage from "./ErrorMessage";
 import type { GameThemeId } from "../features/themes";
 import { useReducedMotion } from "../hooks/useReducedMotion";
 
@@ -49,18 +49,8 @@ interface StartScreenProps {
   themeId: GameThemeId;
   onOpenShop: () => void;
   onOpenPractice: () => void;
-  availableBaseIds: string[];
-  baseLoadout: string[];
   best: number;
   canStartNewGame: boolean;
-  loadoutIds: string[];
-  maxBase: number;
-  maxSpecial: number;
-  startDeckOpen: boolean;
-  stash: PieceTemplate[];
-  onAddBase: (id: string) => void;
-  onAddSpecial: (id: string) => void;
-  onCloseDeck: () => void;
   onContinue: () => void;
   onMultiplayer: () => void;
   onNewGame: () => void;
@@ -68,9 +58,6 @@ interface StartScreenProps {
   onOpenRanking: () => void;
   onOpenProfile: () => void;
   onLogout: () => void;
-  onRemoveBase: (id: string) => void;
-  onRemoveSpecial: (id: string) => void;
-  onRandomizeDeck: () => void;
 }
 
 function StartScreen({
@@ -82,16 +69,6 @@ function StartScreen({
   themeId,
   onOpenShop,
   onOpenPractice,
-  availableBaseIds,
-  baseLoadout,
-  loadoutIds,
-  maxBase,
-  maxSpecial,
-  startDeckOpen,
-  stash,
-  onAddBase,
-  onAddSpecial,
-  onCloseDeck,
   onContinue,
   onMultiplayer,
   onNewGame,
@@ -99,9 +76,6 @@ function StartScreen({
   onOpenRanking,
   onOpenProfile,
   onLogout,
-  onRemoveBase,
-  onRemoveSpecial,
-  onRandomizeDeck,
 }: StartScreenProps) {
   const logoClicks = useRef({ count: 0, firstAt: 0 });
   const logoAnimation = useRef<Animation | null>(null);
@@ -289,7 +263,7 @@ function StartScreen({
               {startFlow === "mode" ? (
                 <>
                   <button
-                    className="primary-action"
+                    className="menu-button menu-primary"
                     type="button"
                     autoFocus
                     onClick={() => onModeSelect("normal")}
@@ -307,19 +281,19 @@ function StartScreen({
               ) : (
                 <>
                   <button
-                    className="primary-action"
+                    className="menu-button menu-primary"
                     type="button"
                     autoFocus
                     onClick={onContinue}
                   >
-                    예
+                    이어하기
                   </button>
                   <button
-                    className="secondary-action"
+                    className="menu-button"
                     type="button"
                     onClick={onStartFresh}
                   >
-                    아니요
+                    새로 시작하기
                   </button>
                 </>
               )}
@@ -331,28 +305,14 @@ function StartScreen({
                 취소
               </button>
             </div>
-            {hardRequest?.pending && (
+            {hardRequest?.pending && !hardRequest.error && (
               <p role="status">하드모드를 시작하는 중입니다.</p>
             )}
-            {hardRequest?.error && <p role="alert">{hardRequest.error}</p>}
+            {hardRequest?.error && (
+              <ErrorMessage error={hardRequest.error} />
+            )}
           </section>
         </div>
-      )}
-      {startDeckOpen && (
-        <StartDeckModal
-          stash={stash}
-          loadoutIds={loadoutIds}
-          baseLoadout={baseLoadout}
-          availableBaseIds={availableBaseIds}
-          maxBase={maxBase}
-          maxSpecial={maxSpecial}
-          onAddBase={onAddBase}
-          onRemoveBase={onRemoveBase}
-          onAddSpecial={onAddSpecial}
-          onRemoveSpecial={onRemoveSpecial}
-          onRandomize={onRandomizeDeck}
-          onClose={onCloseDeck}
-        />
       )}
     </main>
   );

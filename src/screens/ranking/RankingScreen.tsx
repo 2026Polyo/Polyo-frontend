@@ -1,11 +1,13 @@
-import { ArrowLeft, RefreshCw, Trophy } from "lucide-react";
-import styled from "@emotion/styled";
-import { useCallback, useEffect, useState } from "react";
+import { Trophy } from "lucide-react";
+import { BackButton, RefreshButton } from "../../components/MenuControls";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchRanking, type RankingEntry, type RankingType } from "../../api";
 import medalBronze from "../../asset/medal-bronze.svg";
 import medalGold from "../../asset/medal-gold.svg";
 import medalSilver from "../../asset/medal-silver.svg";
 import type { GameThemeId } from "../../features/themes";
+import ErrorMessage from "../../components/ErrorMessage";
+import { reportError, type ReportedError } from "../../utils/reportedError";
 
 interface RankingScreenProps {
   onBack: () => void;
@@ -26,25 +28,6 @@ const MEDAL_ASSETS = {
   3: { alt: "동메달", src: medalBronze },
 } as const;
 
-const RankingShell = styled.main<{ $themeId: GameThemeId }>`
-  background:
-    radial-gradient(ellipse at 50% 25%, #15a8fa, transparent 70%),
-    linear-gradient(#208dee, #38adf8);
-
-  ${({ $themeId }) =>
-    $themeId === "theme_neon" &&
-    "background: radial-gradient(#234277, #101b37);"}
-  ${({ $themeId }) =>
-    $themeId === "theme_jelly" &&
-    "background: linear-gradient(#f7c9ee, #bceaff);"}
-  ${({ $themeId }) =>
-    $themeId === "theme_minecraft" &&
-    "background: linear-gradient(#88c674, #4c8564);"}
-  ${({ $themeId }) =>
-    $themeId === "theme_cat" &&
-    "background: linear-gradient(#f8aacc, #c0b7fa);"}
-`;
-
 function RankingScreen({
   onBack,
   currentUserId,
@@ -54,23 +37,30 @@ function RankingScreen({
   const [activeType, setActiveType] = useState<RankingType>("normal");
   const [rankings, setRankings] = useState<RankingEntry[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<(ReportedError & { type: RankingType }) | null>(null);
+  const latestRequest = useRef(0);
+  const visibleError = error?.type === activeType ? error : null;
 
   const loadRanking = useCallback(async (type: RankingType) => {
+    const request = ++latestRequest.current;
     setLoading(true);
-    setError(null);
     try {
       const result = await fetchRanking(type);
+      if (request !== latestRequest.current) return;
       setRankings(result.rankings);
+      setError(null);
     } catch (requestError) {
+      if (request !== latestRequest.current) return;
       setRankings([]);
-      setError(
-        requestError instanceof Error
+      const message = requestError instanceof Error
           ? requestError.message
-          : "랭킹을 불러오지 못했습니다.",
-      );
+          : "랭킹을 불러오지 못했습니다.";
+      setError((previous) => ({
+        ...reportError(previous?.type === type ? previous : null, message),
+        type,
+      }));
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
   }, []);
 
@@ -84,24 +74,16 @@ function RankingScreen({
   const showMyRankingBelow = myRanking !== null && myRanking.rank > 20;
 
   return (
-    <RankingShell
-      $themeId={themeId}
-      className="app-shell ranking-shell"
+    <main
+      className="app-shell menu-scene ranking-shell"
       data-game-theme={themeId}
     >
       <section className="ranking-screen" aria-labelledby="ranking-title">
         <header className="ranking-header">
-          <button
-            className="ranking-back-action"
-            onClick={onBack}
-            type="button"
-          >
-            <ArrowLeft size={19} aria-hidden="true" />
-            메인으로
-          </button>
+          <BackButton onClick={onBack} />
           <div className="ranking-heading">
             <Trophy size={28} aria-hidden="true" />
-            <h1 id="ranking-title">랭킹</h1>
+            <h1 className="menu-title" id="ranking-title">랭킹</h1>
           </div>
         </header>
 
@@ -135,34 +117,27 @@ function RankingScreen({
                 }
               </h2>
             </div>
-            <button
+            <RefreshButton
               aria-label="랭킹 새로고침"
-              className="ranking-refresh-action"
               disabled={loading}
               onClick={() => void loadRanking(activeType)}
-              type="button"
-            >
-              <RefreshCw
-                className={loading ? "is-spinning" : undefined}
-                size={18}
-                aria-hidden="true"
-              />
-            </button>
+            />
           </div>
 
-          {loading ? (
-            <p className="ranking-state">랭킹을 불러오는 중입니다...</p>
-          ) : error ? (
-            <div className="ranking-state ranking-error">
-              <p>{error}</p>
+          {visibleError ? (
+            <div className="ranking-error">
+              <ErrorMessage error={visibleError} />
               <button
-                className="ranking-retry-action"
+                className="menu-button menu-primary"
+                disabled={loading}
                 onClick={() => void loadRanking(activeType)}
                 type="button"
               >
                 다시 시도
               </button>
             </div>
+          ) : loading ? (
+            <p className="ranking-state">랭킹을 불러오는 중입니다...</p>
           ) : rankings.length === 0 ? (
             <p className="ranking-state">아직 등록된 랭킹이 없습니다.</p>
           ) : (
@@ -191,7 +166,7 @@ function RankingScreen({
           )}
         </section>
       </section>
-    </RankingShell>
+    </main>
   );
 }
 

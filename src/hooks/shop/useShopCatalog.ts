@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
 import { creditApi } from "../../api";
 import type { ThemePage } from "../../features/shop";
+import { reportError, type ReportedError } from "../../utils/reportedError";
 
 export type ShopCatalogState =
   | { status: "loading" }
-  | { status: "error" }
+  | { status: "error"; error: ReportedError; refreshing: boolean }
   | {
       status: "ready";
       data: ThemePage;
       refreshing: boolean;
-      refreshError: boolean;
+      refreshError: ReportedError | null;
     };
 
 export function useShopCatalog() {
@@ -22,11 +23,9 @@ export function useShopCatalog() {
 
   useEffect(() => {
     let active = true;
-    // Retain the last successful page until a replacement is fully available.
+    // Keep the current page or error visible while fetching its replacement.
     setCatalog((current) =>
-      current.status === "ready"
-        ? { ...current, refreshing: true, refreshError: false }
-        : { status: "loading" },
+      current.status === "loading" ? current : { ...current, refreshing: true },
     );
 
     creditApi
@@ -37,15 +36,23 @@ export function useShopCatalog() {
             status: "ready",
             data,
             refreshing: false,
-            refreshError: false,
+            refreshError: null,
           });
       })
       .catch(() => {
         if (active)
           setCatalog((current) =>
             current.status === "ready"
-              ? { ...current, refreshing: false, refreshError: true }
-              : { status: "error" },
+              ? {
+                  ...current,
+                  refreshing: false,
+                  refreshError: reportError(current.refreshError, "목록을 새로 불러오지 못했어요."),
+                }
+              : {
+                  status: "error",
+                  refreshing: false,
+                  error: reportError(current.status === "error" ? current.error : null, "상품을 불러오지 못했어요."),
+                },
           );
       });
 

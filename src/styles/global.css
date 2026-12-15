@@ -102,7 +102,7 @@
 
 body {
   margin: 0;
-  min-width: 320px;
+  min-width: min(320px, 100%);
   min-height: 100vh;
   color: var(--text-body);
   background: #ffffff;
@@ -118,7 +118,7 @@ button {
     filter 140ms ease;
 }
 
-button:not(:disabled):hover {
+button:not(:disabled):not(.board-cell):hover {
   filter: brightness(1.03);
   transform: translateY(-1px);
 }
@@ -249,6 +249,29 @@ p {
   color: var(--text-body);
   font-size: 0.98rem;
   margin: 0;
+}
+
+.error-message {
+  color: #b52242;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.error-message-on-background {
+  color: #ffc3c9;
+  text-shadow: 0 1px 3px #390c18, 0 0 3px #390c18;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .error-message {
+    animation: error-message-enter 220ms ease-out;
+  }
+
+  @keyframes error-message-enter {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

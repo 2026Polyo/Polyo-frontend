@@ -1,8 +1,10 @@
 import { useEffect, useRef } from "react";
-import { Coins, X } from "lucide-react";
+import { CloseButton } from "../MenuControls";
+import { Coins } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
 import type { ShopTheme } from "../../features/shop";
 import { getThemePresentation } from "../../features/themePresentation";
+import ErrorMessage from "../ErrorMessage";
 import {
   getGameTheme,
   type GameThemeId,
@@ -108,14 +110,7 @@ export default function ShopThemeDialog({
     >
       {theme && (
         <>
-          <button
-            type="button"
-            className="shop-dialog-close"
-            aria-label="상세 닫기"
-            onClick={closeDialog}
-          >
-            <X size={21} />
-          </button>
+          <CloseButton className="shop-dialog-close" aria-label="상세 닫기" onClick={closeDialog} />
           <ThemePreview themeId={theme.themeId} />
           <div className="shop-detail-body">
             <h2 id="shop-detail-title">{theme.name}</h2>
@@ -150,11 +145,12 @@ export default function ShopThemeDialog({
               </button>
             )}
             {wallet.error && (
-              <div role="alert">
-                <small>{wallet.error}</small>
+              <div className="shop-error-actions">
+                <ErrorMessage error={wallet.error} />
                 <button
                   type="button"
                   className="secondary-action"
+                  disabled={wallet.pending}
                   onClick={() => void wallet.refresh()}
                 >
                   보유 정보 다시 조회
