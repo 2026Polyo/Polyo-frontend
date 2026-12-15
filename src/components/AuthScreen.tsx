@@ -100,38 +100,46 @@ function AuthScreen({ onAuthenticated }: AuthScreenProps) {
             </button>
           </div>
           <form className="auth-form" onSubmit={submit}>
-            {isSignup && (
+            <div>
+              <div
+                className={`auth-nickname${isSignup ? " is-expanded" : ""}`}
+                inert={!isSignup}
+              >
+                <div className="auth-nickname-content">
+                  <label>
+                    <span>닉네임</span>
+                    <div className="auth-input">
+                      <UserRound size={18} />
+                      <input
+                        autoComplete="nickname"
+                        disabled={!isSignup}
+                        onChange={(e) => setNickname(e.target.value)}
+                        placeholder="플레이어 이름"
+                        value={nickname}
+                      />
+                    </div>
+                  </label>
+                </div>
+              </div>
               <label>
-                <span>닉네임</span>
+                <span>아이디</span>
                 <div className="auth-input">
                   <UserRound size={18} />
                   <input
-                    autoComplete="nickname"
-                    onChange={(e) => setNickname(e.target.value)}
-                    placeholder="플레이어 이름"
-                    value={nickname}
+                    autoComplete={isSignup ? "username" : "off"}
+                    onChange={(e) => setLoginId(e.target.value)}
+                    placeholder="아이디를 입력하세요"
+                    value={loginId}
                   />
                 </div>
               </label>
-            )}
-            <label>
-              <span>아이디</span>
-              <div className="auth-input">
-                <UserRound size={18} />
-                <input
-                  autoComplete="username"
-                  onChange={(e) => setLoginId(e.target.value)}
-                  placeholder="아이디를 입력하세요"
-                  value={loginId}
-                />
-              </div>
-            </label>
+            </div>
             <label>
               <span>비밀번호</span>
               <div className="auth-input">
                 <LockKeyhole size={18} />
                 <input
-                  autoComplete={isSignup ? "new-password" : "current-password"}
+                  autoComplete={isSignup ? "new-password" : "off"}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="비밀번호를 입력하세요"
                   type="password"
