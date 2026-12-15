@@ -81,8 +81,8 @@ export const NEON_THEME: GameTheme = {
   effects: "pixel",
   soundMode: "custom",
   sounds: {
-    placement: { kind: "synth", preset: "neon-placement", volume: 0.28 },
-    clear: { kind: "synth", preset: "neon-clear", volume: 0.32 },
+    placement: { kind: "synth", preset: "neon-placement", volume: 1 },
+    clear: { kind: "synth", preset: "neon-clear", volume: 1 },
   },
   background: {
     src: spaceImage,
@@ -122,10 +122,10 @@ export const JELLY_THEME: GameTheme = {
     placement: {
       kind: "synth",
       preset: "jelly-placement",
-      volume: 0.52,
+      volume: 1,
       variants: 3,
     },
-    clear: { kind: "synth", preset: "jelly-clear", volume: 0.48, variants: 2 },
+    clear: { kind: "synth", preset: "jelly-clear", volume: 1, variants: 2 },
   },
   background: null,
 };
@@ -143,8 +143,8 @@ export const MINECRAFT_THEME: GameTheme = {
   effects: "minecraft",
   soundMode: "custom",
   sounds: {
-    placement: { kind: "minecraft", volume: 0.46 },
-    clear: { kind: "minecraft", volume: 0.4 },
+    placement: { kind: "minecraft", volume: 1 },
+    clear: { kind: "minecraft", volume: 1 },
   },
   background: null,
 };
@@ -162,12 +162,12 @@ export const CAT_THEME: GameTheme = {
     placement: {
       kind: "file",
       src: catMeow,
-      volume: 0.5,
+      volume: 1,
       playbackRates: [-3, -1.5, 0, 1.5, 3].map(
         (semitones) => 2 ** (semitones / 12),
       ),
     },
-    clear: { kind: "synth", preset: "cat-clear", volume: 0.35, variants: 3 },
+    clear: { kind: "synth", preset: "cat-clear", volume: 1, variants: 3 },
   },
   background: null,
 };

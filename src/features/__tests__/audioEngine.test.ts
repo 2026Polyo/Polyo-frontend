@@ -169,12 +169,12 @@ describe("shared audio buffer cache", () => {
     Object.assign(ctx, { decodeAudioData: decode });
     const fetcher = vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }));
     vi.stubGlobal("fetch", fetcher);
-    const [a, b] = await Promise.all([loadAudioBuffer(ctx, "pop.mp3"), loadAudioBuffer(ctx, "pop.mp3")]);
+    const [a, b] = await Promise.all([loadAudioBuffer(ctx, "sample.mp3"), loadAudioBuffer(ctx, "sample.mp3")]);
     expect(a).toBe(b);
-    expect(await loadAudioBuffer(ctx, "pop.mp3")).toBe(a);
+    expect(await loadAudioBuffer(ctx, "sample.mp3")).toBe(a);
     expect(fetcher).toHaveBeenCalledOnce();
     expect(decode).toHaveBeenCalledOnce();
-    await loadAudioBuffer(fakeAudioContext().ctx, "pop.mp3").catch(() => undefined);
+    await loadAudioBuffer(fakeAudioContext().ctx, "sample.mp3").catch(() => undefined);
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 

@@ -25,7 +25,6 @@ export interface ClearSoundDetail {
 
 /** What each game sound event carries. `undefined` means no detail is needed. */
 export interface GameSoundDetails {
-  pop: undefined;
   popup: undefined;
   gameOver: undefined;
   /** The placed block's color lets themes pick a material sound. */
@@ -123,7 +122,6 @@ export function useGameAudio(enabled = true): GameAudio {
 
   function handle(sound: GameSound) {
     switch (sound.event) {
-      case "pop":
       case "popup":
       case "gameOver":
       case "placement":

@@ -48,8 +48,9 @@ export function createJellyClearSound(
       const edge = Math.min(1, local / 0.004, (0.18 - local) / 0.04);
       value += (body + skin) * POP_WEIGHTS[pop] * edge;
     }
-    samples[i] = value;
-    peak = Math.max(peak, Math.abs(value));
+    const sample = value * 0.85;
+    samples[i] = sample;
+    peak = Math.max(peak, Math.abs(sample));
   }
   if (peak > 0.65)
     for (let i = 0; i < samples.length; i++) samples[i] *= 0.65 / peak;
