@@ -1000,8 +1000,9 @@ export function useGameSession(
     ) as Tray;
     const trayCompleted = updatedTray.every((p) => !p);
     const trayClearedLine = augmentState.trayClearedLine || outcome.cleared > 0;
-    if (trayCompleted && !trayClearedLine) comboStep.reset();
     const previousBonus = bonusTimeRef.current;
+    const isBonusPlacement = previousBonus.remainingMs > 0;
+    if (!isBonusPlacement && trayCompleted && !trayClearedLine) comboStep.reset();
     const refreshedTray =
       confirmedTray ??
       (trayCompleted
@@ -1028,6 +1029,7 @@ export function useGameSession(
       getNextAugmentStateAfterPlacement(current, {
         cleared: outcome.cleared,
         trayCompleted,
+        bonusActive: isBonusPlacement,
       }),
     );
     setTray(bonusStarted ? createBonusTray() : refreshedTray);
