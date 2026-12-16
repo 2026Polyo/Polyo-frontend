@@ -21,7 +21,7 @@ function RoomTextField({
   ...inputProps
 }: RoomTextFieldProps) {
   return (
-    <div className={`room-field${error ? " room-field-error" : ""}`}>
+    <div className="room-field">
       <div className="room-field-label">
         <label htmlFor={id}>{label}</label>
         {counter !== undefined && (
@@ -36,7 +36,7 @@ function RoomTextField({
         id={id}
         ref={inputRef}
       />
-      <p className="room-field-hint" id={`${id}-hint`}>
+      <p className={error ? "error-message" : "room-field-hint"} id={`${id}-hint`}>
         {error ??
           (mobileHint ? (
             <>

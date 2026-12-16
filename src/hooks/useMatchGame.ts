@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useReportedError } from "./useReportedError";
 import { AUTH_TOKEN_KEY } from "../api";
 import {
   EMPTY_CURSOR,
@@ -48,7 +49,7 @@ export function useMatchGame(
   const [readyUserIds, setReadyUserIds] = useState<string[] | null>(null);
   const [members, setMembers] = useState<WaitingMessage["members"]>();
   const [connected, setConnected] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useReportedError();
   const [messageCode, setMessageCode] = useState("");
   const [fatalError, setFatalError] = useState("");
   const [closedReason, setClosedReason] = useState<RoomClosedReason | null>(
@@ -127,7 +128,7 @@ export function useMatchGame(
             setMessageCode(received.code);
           }
         } else {
-          setMessage("");
+          setMessage(null);
           setMessageCode("");
           // The room outlives a finished game, so the socket keeps reconnecting for the next one.
           setGame(received);
@@ -151,7 +152,7 @@ export function useMatchGame(
       socketRef.current = null;
       socket?.close();
     };
-  }, [roomId]);
+  }, [roomId, setMessage]);
 
   const send = useCallback((payload: object): boolean => {
     const socket = socketRef.current;

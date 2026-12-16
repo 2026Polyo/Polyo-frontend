@@ -1,3 +1,4 @@
+import { BackButton } from "../components/MenuControls";
 import {
   useCallback,
   useEffect,
@@ -6,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ArrowLeft, Trophy } from "lucide-react";
+import { Trophy } from "lucide-react";
 import { useReducedMotion } from "../hooks/useReducedMotion";
 import { Board } from "../components/game";
 import { PieceShape } from "../components/piece";
@@ -253,14 +254,8 @@ export default function PracticeScreen({
           <div className="practice-workspace">
             <div className="practice-board-column">
               <PracticeHeader className="practice-header">
-                <button
-                  className="secondary-action"
-                  type="button"
-                  onClick={onClose}
-                >
-                  <ArrowLeft size={18} aria-hidden="true" /> 메인으로
-                </button>
-                <h1 id="practice-title">숨겨진 연습실</h1>
+                <BackButton onClick={onClose} />
+                <h1 className="menu-title" id="practice-title">숨겨진 연습실</h1>
               </PracticeHeader>
               <div className="practice-controls">
                 <label>
@@ -307,7 +302,7 @@ export default function PracticeScreen({
               </p>
               <div className="practice-actions">
                 <button
-                  className="secondary-action"
+                  className="menu-button"
                   type="button"
                   onClick={resetBoard}
                 >

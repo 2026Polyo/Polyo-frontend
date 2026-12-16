@@ -1,7 +1,8 @@
+import { BackButton } from "../components/MenuControls";
 import { useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { ArrowLeft, ChevronLeft, ChevronRight, Coins } from "lucide-react";
+import { ChevronLeft, ChevronRight, Coins } from "lucide-react";
 import MenuBlock from "../components/MenuBlock";
+import ErrorMessage from "../components/ErrorMessage";
 import {
   ShopSortMenu,
   ShopThemeCard,
@@ -14,7 +15,6 @@ import {
   type ShopAccountState,
   type ShopCatalogState,
 } from "../hooks/shop";
-import { ShopCatalogNotice } from "../styles/shop/ShopCatalogNotice.styles";
 
 interface ShopCatalogProps {
   state: ShopCatalogState;
@@ -38,9 +38,9 @@ function ShopCatalog({
   }
   if (state.status === "error") {
     return (
-      <div className="shop-status" role="alert">
-        <p>상품을 불러오지 못했어요.</p>
-        <button type="button" onClick={onRetry}>
+      <div className="shop-error-actions">
+        <ErrorMessage error={state.error} />
+        <button disabled={state.refreshing} type="button" onClick={onRetry}>
           다시 시도
         </button>
       </div>
@@ -107,9 +107,7 @@ export default function ShopScreen({
   const detailsTrigger = useRef<HTMLButtonElement | null>(null);
   const totalPages = catalog.status === "ready" ? catalog.data.totalPages : 0;
   const visiblePage = catalog.status === "ready" ? catalog.data.page : page;
-  const pending =
-    catalog.status === "loading" ||
-    (catalog.status === "ready" && catalog.refreshing);
+  const pending = catalog.status === "loading" || catalog.refreshing;
 
   function openDetails(theme: ShopTheme, trigger: HTMLButtonElement) {
     detailsTrigger.current = trigger;
@@ -125,9 +123,7 @@ export default function ShopScreen({
     <main className="shop-shell menu-scene" data-game-theme={themeId}>
       <div className="shop-stage">
         <header className="shop-header">
-          <button type="button" className="shop-back" onClick={onGoHome}>
-            <ArrowLeft size={18} /> 게임으로
-          </button>
+          <BackButton onClick={onGoHome} />
           <div className="shop-wallet">
             <Coins size={20} />
             <span>
@@ -141,7 +137,7 @@ export default function ShopScreen({
         </header>
         <div className="shop-heading">
           <MenuBlock color="yellow" />
-          <h1 id="shop-title">상점</h1>
+          <h1 className="menu-title" id="shop-title">상점</h1>
           <MenuBlock color="purple" />
         </div>
         <section
@@ -149,9 +145,9 @@ export default function ShopScreen({
           aria-labelledby="shop-products-title"
         >
           {wallet.error && !selectedTheme && (
-            <div className="shop-status" role="alert">
-              <p>{wallet.error}</p>
-              <button type="button" onClick={() => void wallet.refresh()}>
+            <div className="shop-error-actions">
+              <ErrorMessage error={wallet.error} />
+              <button disabled={wallet.pending} type="button" onClick={() => void wallet.refresh()}>
                 다시 조회
               </button>
             </div>
@@ -160,6 +156,14 @@ export default function ShopScreen({
             <h2 id="shop-products-title">블록 테마</h2>
             <ShopSortMenu value={sort} onChange={changeSort} />
           </div>
+          {catalog.status === "ready" && catalog.refreshError && (
+            <div className="shop-error-actions">
+              <ErrorMessage error={catalog.refreshError} />
+              <button disabled={pending} type="button" onClick={retry}>
+                다시 시도
+              </button>
+            </div>
+          )}
           <div aria-live="polite" aria-busy={pending}>
             <ShopCatalog
               state={catalog}
@@ -199,17 +203,6 @@ export default function ShopScreen({
         onClose={closeDetails}
         onDevPreview={onDevPreview}
       />
-      {catalog.status === "ready" &&
-        catalog.refreshError &&
-        createPortal(
-          <ShopCatalogNotice role="alert">
-            <span>목록을 새로 불러오지 못했어요.</span>
-            <button type="button" onClick={retry}>
-              다시 시도
-            </button>
-          </ShopCatalogNotice>,
-          document.body,
-        )}
     </main>
   );
 }

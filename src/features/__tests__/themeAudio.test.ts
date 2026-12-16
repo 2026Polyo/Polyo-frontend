@@ -28,7 +28,9 @@ describe("original neon PCM", () => {
       for (const preset of ["neon-placement", "neon-clear"] as const) {
         const samples = createNeonSound(preset, rate);
         expect(samples.length).toBe(Math.ceil(NEON_SOUND_DURATION[preset] * rate));
-        expect(samples).toEqual(createNeonSound(preset, rate));
+        const repeated = createNeonSound(preset, rate);
+        expect(repeated).toHaveLength(samples.length);
+        expect(samples.every((sample, index) => Object.is(sample, repeated[index]))).toBe(true);
         let peak = 0, energy = 0;
         for (const sample of samples) {
           expect(Number.isFinite(sample)).toBe(true);

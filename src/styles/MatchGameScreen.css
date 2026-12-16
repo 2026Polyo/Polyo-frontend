@@ -296,9 +296,6 @@
   filter: drop-shadow(0 18px 18px hsl(206 60% 15% / 0.45));
 }
 .match-error {
-  color: hsl(0 100% 92%);
-  font-size: 0.85rem;
-  font-weight: 700;
   margin-top: 8px;
   text-align: center;
 }
@@ -366,14 +363,6 @@
 .game-over .match-result-reason {
   color: var(--text-body);
   font-weight: 700;
-}
-
-/* A failed leave from the result dialog; the room is still there, so the player can try again. */
-.game-over .match-result-error {
-  color: hsl(347 92% 55%);
-  font-size: 0.85rem;
-  font-weight: 700;
-  margin: 0;
 }
 
 /* Shown only when the socket cannot be used at all. */
@@ -598,12 +587,9 @@
 
   /* No row is left for the error, so it floats over the bottom of the screen. */
   .match-error {
-    background: hsl(0 60% 30% / 0.92);
-    border-radius: var(--radius-md);
     bottom: 8px;
     left: 50%;
     margin: 0;
-    padding: 4px 12px;
     position: fixed;
     transform: translateX(-50%);
     z-index: 7;

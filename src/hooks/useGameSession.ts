@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AUGMENT_CHOICE_DELAY_MS,
@@ -262,7 +263,7 @@ export function useGameSession(
     () => initialGame?.specialsGranted ?? 0,
   );
   const [deckModalOpen, setDeckModalOpen] = useState(false);
-  const [startDeckOpen, setStartDeckOpen] = useState(false);
+  const navigate = useNavigate();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [gamePhase, setGamePhase] = useState<GamePhase>("start");
   const {
@@ -311,11 +312,6 @@ export function useGameSession(
         setDatabaseBestScores({ normalBestScore: 0, hardBestScore: 0 }),
       );
   }, [isAuthenticated]);
-
-  function playPop() {
-    audio.resume();
-    audio.play("pop");
-  }
 
   const availablePieces = tray.filter((p): p is PieceInstance => p !== null);
   const isClearing = clearingCells.size > 0;
@@ -699,7 +695,6 @@ export function useGameSession(
     setSpecialChoices(null);
     setSpecialsGranted(0);
     setDeckModalOpen(false);
-    setStartDeckOpen(false);
     setSettingsOpen(false);
     resetItems();
     comboStep.reset();
@@ -747,7 +742,7 @@ export function useGameSession(
     const initialTray = server && serverTray(server);
     setStartFlow(null);
     if (mode === "normal" && !canStartNewGame) {
-      setStartDeckOpen(true);
+      navigate("/deck");
       return;
     }
 
@@ -791,7 +786,7 @@ export function useGameSession(
   }
 
   function selectGameMode(mode: GameMode) {
-    playPop();
+    audio.resume();
     const saved = mode === "normal" ? loadSavedGame() : null;
     if (
       saved &&
@@ -1136,7 +1131,7 @@ export function useGameSession(
       isClearing,
       itemSlots,
       onOpenDeckModal: () => {
-        playPop();
+        audio.resume();
         setDeckModalOpen(true);
       },
       previewGain,
@@ -1168,7 +1163,7 @@ export function useGameSession(
         onGoHome: goHomeFromSettings,
         onQuit: quitGame,
         onToggle: () => {
-          playPop();
+          audio.resume();
           changeSettings(!settingsOpen);
         },
       },
@@ -1199,28 +1194,27 @@ export function useGameSession(
         setStartFlow(null);
       },
       onStartFresh: () => {
-        playPop();
+        audio.resume();
         startGame("normal");
       },
       maxBase: MAX_BASE_DECK,
       maxSpecial: MAX_LOADOUT,
       score,
-      startDeckOpen,
       stash: specialStash,
       onAddBase: addBaseBlock,
       onAddSpecial: addSpecialToDeck,
-      onCloseDeck: () => setStartDeckOpen(false),
+      onCloseDeck: () => navigate("/", { replace: true }),
       onContinue: () => {
-        playPop();
+        audio.resume();
         continueGame();
       },
       onNewGame: () => {
-        playPop();
+        audio.resume();
         setStartFlow("mode");
       },
       onOpenDeck: () => {
-        playPop();
-        setStartDeckOpen(true);
+        audio.resume();
+        navigate("/deck");
       },
       onRemoveBase: removeBaseBlock,
       onRemoveSpecial: removeSpecialFromDeck,

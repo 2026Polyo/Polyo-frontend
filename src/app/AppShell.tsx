@@ -15,7 +15,10 @@ import { AppRouter } from "../router";
 import { clearAuth, type AuthUser } from "../api";
 
 const PRACTICE_DISCOVERY_KEY = "polyo.practice.discovered";
-const HomeRouter = lazy(() => import("../router/HomeRouter"));
+/** Starts downloading the home screen code; safe to call more than once. */
+export const preloadHomeRouter = () => import("../router/HomeRouter");
+const DeckScreen = lazy(() => import("../screens/DeckScreen"));
+const HomeRouter = lazy(preloadHomeRouter);
 const MatchGameScreen = lazy(() =>
   import("../screens/multi").then(({ MatchGameScreen: Screen }) => ({
     default: Screen,
@@ -160,6 +163,11 @@ export default function AppShell({ user, onUserChange }: AppShellProps) {
             }
           : undefined,
       }}
+      deck={
+        <ThemeScope themeId={activeThemeId}>
+          <DeckScreen {...startScreenProps} />
+        </ThemeScope>
+      }
       home={homeRoute}
     />
   );

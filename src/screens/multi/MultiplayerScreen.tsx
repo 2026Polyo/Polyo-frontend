@@ -1,5 +1,6 @@
+import { BackButton, RefreshButton } from "../../components/MenuControls";
+import ErrorMessage from "../../components/ErrorMessage";
 import {
-  ArrowLeft,
   ChevronLeft,
   ChevronRight,
   Hash,
@@ -7,7 +8,6 @@ import {
   Lock,
   LogIn,
   Plus,
-  RefreshCw,
   Users,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -65,30 +65,17 @@ function MultiplayerScreen({
       data-game-theme={theme.id}
     >
       <header className="room-brand">
-        <span className="room-wordmark">POLYO</span>
+        <BackButton disabled={lobby.joining} onClick={onBack} />
+        <h1 className="menu-title" id="multiplayer-title" ref={headingRef} tabIndex={-1}>
+          멀티플레이
+        </h1>
       </header>
       <section
         aria-labelledby="multiplayer-title"
         className="multiplayer-panel"
       >
         <div className="multiplayer-heading">
-          <div className="multiplayer-title-group">
-            <button
-              aria-label="메인 화면으로"
-              className="room-close"
-              disabled={lobby.joining}
-              onClick={onBack}
-              type="button"
-            >
-              <ArrowLeft aria-hidden="true" size={24} />
-            </button>
-            <div>
-              <h1 id="multiplayer-title" ref={headingRef} tabIndex={-1}>
-                멀티
-              </h1>
-              <p>함께할 방을 찾아보세요.</p>
-            </div>
-          </div>
+          <p>함께할 방을 찾아보세요.</p>
           <div className="multiplayer-top-actions room-actions">
             <button
               className="secondary-action"
@@ -123,23 +110,29 @@ function MultiplayerScreen({
                   : "최신순"}
               </span>
             </div>
-            <button
-              className="multiplayer-refresh"
+            <RefreshButton
+              aria-label="방 목록 새로고침"
               disabled={lobby.loading || lobby.joining}
               onClick={lobby.refresh}
-              type="button"
-            >
-              <RefreshCw aria-hidden="true" size={18} />
-              새로고침
-            </button>
+            />
           </div>
           {lobby.joinError && !codeOpen && (
-            <div className="room-notice room-notice-error" role="alert">
-              <p>{lobby.joinError}</p>
-            </div>
+            <ErrorMessage error={lobby.joinError} />
           )}
           <div aria-busy={lobby.loading} className="multiplayer-list-content">
-            {lobby.loading ? (
+            {lobby.listError ? (
+              <div className="multiplayer-list-error">
+                <ErrorMessage error={lobby.listError} />
+                <button
+                  className="secondary-action"
+                  disabled={lobby.loading || lobby.joining}
+                  onClick={lobby.refresh}
+                  type="button"
+                >
+                  다시 불러오기
+                </button>
+              </div>
+            ) : lobby.loading ? (
               <div className="multiplayer-empty" role="status">
                 <LoaderCircle
                   aria-hidden="true"
@@ -147,17 +140,6 @@ function MultiplayerScreen({
                   size={28}
                 />
                 <p>방 목록을 불러오는 중…</p>
-              </div>
-            ) : lobby.listError ? (
-              <div className="multiplayer-empty">
-                <p role="alert">{lobby.listError}</p>
-                <button
-                  className="secondary-action"
-                  onClick={lobby.refresh}
-                  type="button"
-                >
-                  다시 불러오기
-                </button>
               </div>
             ) : lobby.data?.rooms.length === 0 ? (
               <div className="multiplayer-empty">

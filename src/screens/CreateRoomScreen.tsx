@@ -7,6 +7,7 @@ import { useGameTheme } from "../components/theme";
 import { getRoomNameLength, ROOM_NAME_MAX_LENGTH } from "../features/multi";
 import type { CreateRoomHandler, MatchRoomDetails } from "../features/multi";
 import { useCreateRoom } from "../hooks/useCreateRoom";
+import ErrorMessage from "../components/ErrorMessage";
 import "../styles/CreateRoomScreen.css";
 
 const BRAND_BLOCKS = [
@@ -65,7 +66,7 @@ function CreateRoomScreen({
   return (
     <main className="create-room-screen menu-scene" data-game-theme={theme.id}>
       <header className="room-brand">
-        <span className="room-wordmark">POLYO</span>
+        <span className="room-wordmark menu-title">Polyo</span>
       </header>
 
       <section aria-labelledby="create-room-title" className="create-room-card">
@@ -183,12 +184,7 @@ function CreateRoomScreen({
             </p>
           </fieldset>
 
-          {room.submissionError && (
-            <div className="room-notice room-notice-error" role="alert">
-              <strong>방 생성 중 문제가 생겼어요.</strong>
-              <p>{room.submissionError}</p>
-            </div>
-          )}
+          {room.submissionError && <ErrorMessage error={room.submissionError} />}
 
           <div className="room-actions">
             <button

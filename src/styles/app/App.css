@@ -22,6 +22,11 @@
   width: min(100%, 1920px);
 }
 
+:is(.game-area, .game-settings-menu) .play-request-error {
+  color: #ffc3c9;
+  text-shadow: 0 1px 3px #390c18, 0 0 3px #390c18;
+}
+
 .board-layout {
   align-items: start;
   display: grid;
@@ -177,14 +182,30 @@
 }
 
 .game-settings-menu {
+  position: relative;
   background: var(--modal-bg);
   border: 1px solid var(--modal-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--modal-shadow-lg);
   display: grid;
   gap: 14px;
-  min-width: 320px;
+  width: min(100%, 320px);
   padding: 28px;
+}
+
+.game-settings-menu .settings-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+
+.game-settings-menu .settings-close,
+.deck-panel:not(.deck-builder) .deck-close {
+  background: var(--modal-surface);
+  border: 1px solid var(--modal-border);
+  color: var(--modal-text);
+  border-radius: 12px;
+  box-shadow: var(--modal-shadow-sm);
 }
 
 .game-settings-title {
@@ -349,10 +370,6 @@
 }
 
 @media (max-width: 460px) {
-  .game-settings-menu {
-    min-width: 0;
-    width: min(100%, 320px);
-  }
 
   .deck-view-button {
     height: 92px;
@@ -880,3 +897,11 @@
     transform: scale(1);
   }
 }
+
+.game-settings-menu .game-danger,
+.match-shell .game-danger {
+  background: #fff0f1;
+  color: #9e1836;
+  border: 1px solid #ed8796;
+}
+.game-settings-menu .game-danger svg { color: inherit; }

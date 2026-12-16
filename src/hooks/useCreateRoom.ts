@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useReportedError } from "./useReportedError";
 import {
   createInitialRoomValues,
   MatchRoomApiError,
@@ -16,7 +17,7 @@ export function useCreateRoom(onCreateRoom: CreateRoomHandler) {
   const [touched, setTouched] = useState({ roomName: false });
   const [createdRoom, setCreatedRoom] = useState<CreatedMatchRoom | null>(null);
   const [status, setStatus] = useState<SubmissionStatus>("idle");
-  const [submissionError, setSubmissionError] = useState<string | null>(null);
+  const [submissionError, setSubmissionError] = useReportedError();
   const requestRef = useRef<AbortController | null>(null);
   const completedRef = useRef(false);
   const errors = validateRoomForm(values);
@@ -31,7 +32,6 @@ export function useCreateRoom(onCreateRoom: CreateRoomHandler) {
   ) {
     if (requestRef.current || completedRef.current) return;
     setValues((current) => ({ ...current, [key]: value }));
-    setSubmissionError(null);
   }
 
   function touchField(field: "roomName") {
@@ -47,7 +47,6 @@ export function useCreateRoom(onCreateRoom: CreateRoomHandler) {
     const controller = new AbortController();
     requestRef.current = controller;
     setStatus("submitting");
-    setSubmissionError(null);
 
     try {
       const result = await onCreateRoom(
@@ -57,15 +56,16 @@ export function useCreateRoom(onCreateRoom: CreateRoomHandler) {
       if (controller.signal.aborted) return;
       completedRef.current = true;
       setCreatedRoom(result);
+      setSubmissionError(null);
       setStatus("success");
     } catch (error) {
       if (controller.signal.aborted) return;
       setStatus("idle");
-      setSubmissionError(
+      const message =
         error instanceof MatchRoomApiError
           ? error.message
-          : "연결 상태를 확인하고 다시 시도해 주세요.",
-      );
+          : "연결 상태를 확인하고 다시 시도해 주세요.";
+      setSubmissionError(`방 생성 중 문제가 생겼어요. ${message}`);
     } finally {
       if (requestRef.current === controller) requestRef.current = null;
     }

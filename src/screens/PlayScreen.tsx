@@ -39,6 +39,7 @@ import type { UsePieceSelectionResult } from "../hooks/usePieceSelection";
 import type { HardGameRequest } from "../hooks/useHardGameRequest";
 import type { GameRewardSession } from "../features/gameReward";
 import GameRewardStatus from "../components/GameRewardStatus";
+import ErrorMessage from "../components/ErrorMessage";
 import { ThemeScope } from "../components/theme";
 import type { BoardFeedback, GameThemeId } from "../features/themes";
 import type { SpecialPieceGroups } from "../types";
@@ -161,11 +162,12 @@ function PlayScreenContent({
   const bonusActive = gameMode === "normal" && bonusTime.remainingMs > 0;
   const requestError = hardRequest?.error && (
     <div>
-      <p role="alert">{hardRequest.error}</p>
+      <ErrorMessage className="play-request-error" error={hardRequest.error} />
       {hardRequest.retry && (
         <button
           type="button"
           className="secondary-action"
+          disabled={hardRequest.pending}
           onClick={hardRequest.retry}
         >
           다시 시도

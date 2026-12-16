@@ -1,5 +1,4 @@
 import trackSound from "../../asset/sound/track.mp3";
-import popSound from "../../asset/sound/pop.mp3";
 import popupSound from "../../asset/sound/popup.mp3";
 import goodM from "../../asset/sound/good_m.wav";
 import goodFm from "../../asset/sound/good_fm.wav";
@@ -20,7 +19,6 @@ import type { SoundCue } from "./types";
 
 export type SharedSoundEvent =
   | "placement"
-  | "pop"
   | "popup"
   | "gameOver"
   | "clearGood"
@@ -30,11 +28,10 @@ export type SharedSoundEvent =
 
 /**
  * Sounds every theme shares. A theme may replace only `placement` and add its
- * own clear sound; see `routeThemeAudio`. Volume 1 keeps the original loudness.
+ * own clear sound; see `routeThemeAudio`. These files already contain the intended levels.
  */
 export const SHARED_CUES: Readonly<Record<SharedSoundEvent, SoundCue>> = {
   placement: { kind: "file", src: trackSound, volume: 1 },
-  pop: { kind: "file", src: popSound, volume: 1 },
   popup: { kind: "file", src: popupSound, volume: 1 },
   gameOver: { kind: "file", src: gameOverSound, volume: 1 },
   clearGood: { kind: "files", sources: [goodM, goodFm], volume: 1, bus: "voice" },
