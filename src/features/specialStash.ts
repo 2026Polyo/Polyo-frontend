@@ -85,6 +85,11 @@ export function saveLoadout(ids: string[]): void {
   }
 }
 
+export function normalizeSpecialLoadout(ids: string[], stash: PieceTemplate[]): string[] {
+  const available = new Set(stash.map((piece) => piece.id));
+  return [...new Set(ids.filter((id) => available.has(id)))].slice(0, MAX_LOADOUT);
+}
+
 // Resolve selected loadout ids into the matching stash templates (preserving duplicates/order).
 export function getLoadoutPieces(stash: PieceTemplate[], loadoutIds: string[]): PieceTemplate[] {
   return loadoutIds

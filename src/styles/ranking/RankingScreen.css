@@ -1,13 +1,17 @@
 .ranking-shell {
   align-items: flex-start;
-  padding: 24px;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  padding: clamp(8px, 1.5vh, 18px);
 }
 
 .ranking-screen {
   display: flex;
   flex-direction: column;
-  gap: 22px;
-  min-height: calc(100vh - 48px);
+  gap: clamp(6px, 1vh, 12px);
+  height: 100%;
+  min-height: 0;
   min-width: 0;
   max-width: 100%;
   width: min(100%, 620px);
@@ -39,39 +43,55 @@
 
 .ranking-tabs {
   grid-template-columns: repeat(3, 1fr);
+  position: relative;
+}
+
+.ranking-tabs::before {
+  background: white;
+  border-radius: 11px;
+  box-shadow: 0 2px 4px #005db92b;
+  content: "";
+  position: absolute;
+  inset: 5px auto 5px 5px;
+  width: calc((100% - 18px) / 3);
+  transition: transform 240ms ease;
+}
+
+.ranking-tabs[data-active-type="hard"]::before {
+  transform: translateX(calc(100% + 4px));
+}
+
+.ranking-tabs[data-active-type="trophy"]::before {
+  transform: translateX(calc(200% + 8px));
 }
 
 .ranking-tab {
   font-size: 0.94rem;
+  position: relative;
+  transition: color 240ms ease;
+}
+
+.ranking-tabs .ranking-tab.is-active {
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ranking-tabs::before,
+  .ranking-tab {
+    transition: none;
+  }
 }
 
 .ranking-card {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
   overflow: hidden;
-  padding: 22px;
+  padding: clamp(10px, 1.5vh, 18px);
+  min-height: 0;
   min-width: 0;
   width: 100%;
-}
-
-.ranking-card-heading {
-  align-items: center;
-  border-bottom: 1px solid var(--surface-card-border);
-  display: flex;
-  justify-content: space-between;
-  padding-bottom: 16px;
-}
-
-.ranking-eyebrow {
-  color: var(--text-muted);
-  display: block;
-  font-size: 0.72rem;
-  font-weight: 900;
-  letter-spacing: 0.12em;
-}
-
-.ranking-card-heading h2 {
-  color: var(--text-strong);
-  font-size: 1.35rem;
-  margin: 4px 0 0;
 }
 
 .ranking-list {
@@ -79,6 +99,59 @@
   margin: 8px 0 0;
   padding: 0;
 }
+
+.ranking-card > .ranking-list {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-rows: repeat(10, minmax(30px, 1fr));
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ranking-list.is-loading {
+  opacity: 0.55;
+}
+
+.ranking-pagination {
+  align-items: center;
+  display: flex;
+  gap: 18px;
+  justify-content: center;
+  flex: none;
+  padding-top: clamp(5px, 1vh, 10px);
+  color: var(--text-strong);
+  font-weight: 800;
+}
+
+.ranking-pagination button {
+  background: #d6edfc;
+  border: 1px solid #b8d8ec;
+  border-radius: 10px;
+  color: #385e84;
+  cursor: pointer;
+  font: inherit;
+  padding: 8px 14px;
+}
+
+.ranking-pagination button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.ranking-my-sticky {
+  border-top: 2px solid hsl(205 50% 55% / 0.5);
+  box-shadow: 0 -4px 8px -6px hsl(205 50% 35% / 0.55);
+  flex: none;
+  padding-top: 4px;
+}
+
+.ranking-my-label {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.ranking-my-sticky .ranking-list { margin: 0; }
 
 .ranking-row {
   align-items: center;
@@ -91,6 +164,17 @@
   padding: 8px 4px;
   cursor: pointer;
   transition: background 140ms ease, transform 140ms ease;
+}
+
+.ranking-card > .ranking-list .ranking-row {
+  min-height: 0;
+  padding-block: 2px;
+}
+
+.ranking-my-sticky .ranking-row {
+  min-height: 34px;
+  padding-block: 2px;
+  margin-block: 0;
 }
 
 .ranking-row:hover,
@@ -108,6 +192,10 @@
   margin: 4px 0;
   padding-left: 8px;
   padding-right: 8px;
+}
+
+.ranking-list.is-paginated .ranking-row.is-current-user {
+  margin-block: 0;
 }
 
 .ranking-row.is-current-user .ranking-nickname,
@@ -142,6 +230,16 @@
   font-size: 1.05rem;
   font-weight: 900;
   justify-content: center;
+}
+
+.ranking-position-own {
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ranking-position-own .ranking-medal {
+  height: 18px;
+  width: 18px;
 }
 
 .ranking-medal {
@@ -199,13 +297,7 @@
 }
 
 @media (max-width: 520px) {
-  .ranking-shell {
-    padding: 18px;
-  }
-  .ranking-screen {
-    min-height: calc(100vh - 36px);
-  }
-  .ranking-card {
-    padding: 18px;
-  }
+  .ranking-row { gap: 6px; grid-template-columns: 32px minmax(0, 1fr) auto; }
+  .ranking-medal { height: 24px; width: 24px; }
+  .ranking-score { font-size: 0.95rem; }
 }

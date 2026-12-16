@@ -12,6 +12,7 @@ import {
   MAX_LOADOUT,
   baseLoadoutsEqual,
   normalizeBaseLoadout,
+  normalizeSpecialLoadout,
   saveBaseLoadout,
   saveLoadout,
   saveStash,
@@ -21,7 +22,9 @@ import type { PieceTemplate } from "../types";
 
 export function useDeckBuilderState() {
   const [specialStash, setSpecialStash] = useState<PieceTemplate[]>(loadStash);
-  const [loadoutIds, setLoadoutIds] = useState<string[]>(loadLoadout);
+  const [loadoutIds, setLoadoutIds] = useState<string[]>(() =>
+    normalizeSpecialLoadout(loadLoadout(), loadStash()),
+  );
   const [baseLoadout, setBaseLoadout] = useState<string[]>(loadBaseLoadout);
   const [unlockedBlocks, setUnlockedBlocks] =
     useState<string[]>(loadUnlockedBlocks);
@@ -49,13 +52,21 @@ export function useDeckBuilderState() {
       return baseLoadoutsEqual(current, normalized) ? current : normalized;
     });
   }, [availableBaseIds]);
+  useEffect(() => {
+    setLoadoutIds((current) => {
+      const normalized = normalizeSpecialLoadout(current, specialStash);
+      return baseLoadoutsEqual(current, normalized) ? current : normalized;
+    });
+  }, [specialStash]);
 
   function addSpecialToDeck(id: string) {
-    setLoadoutIds((current) =>
-      current.includes(id) || current.length >= MAX_LOADOUT
-        ? current
-        : [...current, id],
-    );
+    setLoadoutIds((current) => {
+      const valid = normalizeSpecialLoadout(current, specialStash);
+      if (!specialStash.some((piece) => piece.id === id) || valid.includes(id) || valid.length >= MAX_LOADOUT) {
+        return baseLoadoutsEqual(current, valid) ? current : valid;
+      }
+      return [...valid, id];
+    });
   }
 
   function removeSpecialFromDeck(id: string) {
