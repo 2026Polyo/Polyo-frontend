@@ -1,75 +1,128 @@
 import { Coins } from "lucide-react";
-import type { MouseEvent } from "react";
-import type { ShopTheme } from "../../features/shop";
-import { getThemePresentation } from "../../features/themePresentation";
-import { ThemePreview } from "../theme";
+import { memo, useState, type CSSProperties, type MouseEvent } from "react";
+import { DEFAULT_THEME_ID, type ShopTheme } from "../../features/shop";
 import type { ShopAccountState } from "../../hooks/shop";
+import { ThemePreview } from "../theme";
+import { Carousel, Track, Slide, Padlock } from "../../styles/shop/Carousel.styles";
+
+import { useThemeCarousel } from "../../hooks/shop/useThemeCarousel";
+
+const Preview = memo(ThemePreview);
+const slots = [-2, -1, 0, 1, 2];
+
+function cardStyle(distance: number): CSSProperties {
+  const depth = Math.abs(distance);
+  const side = Math.sign(distance);
+  const near = Math.min(depth, 1);
+  const far = Math.max(0, depth - 1);
+  return {
+    "--carousel-position": `translateX(${side * (near * 28 + far * 19)}cqw)
+      perspective(750px) rotateY(${-side * near * 24}deg) scale(${1 - near * .35 - far * .13})`,
+    "--veil": near * .27 + far * .25,
+    zIndex: Math.round((3 - depth) * 100),
+  } as CSSProperties;
+}
 
 interface ShopThemeCardProps {
-  theme: ShopTheme;
+  themes: ShopTheme[];
+  unlocked: string | null;
   wallet: ShopAccountState;
   onOpenDetails: (theme: ShopTheme, trigger: HTMLButtonElement) => void;
 }
 
 export default function ShopThemeCard({
-  theme,
-  wallet,
-  onOpenDetails,
+  themes, unlocked, wallet, onOpenDetails,
 }: ShopThemeCardProps) {
-  const { description } = getThemePresentation(theme.themeId);
+  const count = themes.length;
+  const { center, position, move, handlers, suppressClick } = useThemeCarousel(count);
+  const [celebrated, setCelebrated] = useState<string | null>(null);
+  const current = ((center % count) + count) % count;
+  const theme = themes[current];
   const equipped = wallet.account?.equippedThemeId === theme.themeId;
-  const owned =
-    equipped || wallet.account?.ownedThemeIds.includes(theme.themeId);
+  const owns = (id: string) =>
+    id === DEFAULT_THEME_ID || wallet.account?.equippedThemeId === id || wallet.account?.ownedThemeIds.includes(id);
+  const defaultEquipped = equipped && theme.themeId === DEFAULT_THEME_ID;
+  const owned = owns(theme.themeId);
+  const opening = owned && unlocked === theme.themeId && celebrated !== unlocked;
 
-  function openDetails(event: MouseEvent<HTMLButtonElement>) {
+  function details(event: MouseEvent<HTMLButtonElement>) {
     onOpenDetails(theme, event.currentTarget);
   }
 
   return (
-    <article className="shop-card">
-      <button
-        className="shop-card-preview"
-        type="button"
-        aria-label={`${theme.name} 상세 보기`}
-        onClick={openDetails}
+    <Carousel
+      aria-label="테마 선택"
+      onKeyDown={(event) => {
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          move(event.key === "ArrowLeft" ? -1 : 1);
+        }
+      }}
+    >
+      <Track
+        {...handlers}
+        onDragStart={(event) => event.preventDefault()}
+        onClickCapture={(event) => {
+          if (event.detail && suppressClick.current) {
+            event.stopPropagation();
+            suppressClick.current = false;
+          }
+        }}
       >
-        <ThemePreview themeId={theme.themeId} />
-      </button>
-      <div className="shop-card-body">
-        <div className="shop-card-heading">
-          <h3>{theme.name}</h3>
-          {wallet.account && (
-            <span className="shop-ownership" data-owned={owned}>
-              {owned ? "보유 중" : "미보유"}
-            </span>
-          )}
-        </div>
-        {description && <p>{description}</p>}
-        <div className="shop-card-footer">
-          {owned ? (
-            <button
-              className="shop-purchase"
+        {(count > 1 ? slots : [0]).map((offset) => {
+          const item = themes[(current + offset + count) % count];
+          const locked = !!wallet.account && !owns(item.themeId);
+          const reveal = offset === 0 && opening;
+          return (
+            <Slide
+              key={center + offset}
+              style={cardStyle(center + offset - position)}
+              tabIndex={offset === 0 ? 0 : -1}
               type="button"
-              disabled={wallet.pending}
-              aria-pressed={equipped}
-              onClick={() =>
-                void wallet.equip(equipped ? "theme_classic" : theme.themeId)
-              }
+              data-side={offset}
+              data-locked={locked}
+              data-opening={!!reveal}
+              aria-label={offset ? item.name + " 선택" : item.name + " 상세 보기"}
+              onClick={offset ? () => move(offset) : details}
             >
-              {equipped ? "장착 취소" : "보유 테마 장착"}
-            </button>
-          ) : (
-            <>
-              <strong>
-                <Coins size={17} /> {theme.price.toLocaleString("ko-KR")} 코인
-              </strong>
-              <button type="button" onClick={openDetails}>
-                자세히 보기
-              </button>
-            </>
-          )}
-        </div>
+              <Preview themeId={item.themeId} />
+              {(locked || reveal) && (
+                <Padlock
+                  viewBox="0 0 64 72"
+                  aria-hidden="true"
+                  onAnimationEnd={(event) => {
+                    if (reveal && event.target === event.currentTarget) {
+                      setCelebrated(item.themeId);
+                    }
+                  }}
+                >
+                  <path d="M17 34V22a15 15 0 0 1 30 0v12" fill="none"
+                    stroke="#fff" strokeWidth="8" strokeLinecap="round" />
+                  <rect x="5" y="28" width="54" height="39" rx="10" fill="#fff" />
+                  <path d="M29 49a6 6 0 1 1 6 0l1 8h-8z" fill="#344667" />
+                </Padlock>
+              )}
+            </Slide>
+          );
+        })}
+      </Track>
+      <h3>{theme.name}</h3>
+      <div role="img" aria-label={`테마 ${count}개 중 ${current + 1}번째`}>
+        {themes.map((item, position) => (
+          <span key={item.themeId} data-current={position === current} />
+        ))}
       </div>
-    </article>
+      <button
+        className="shop-purchase"
+        type="button"
+        disabled={wallet.pending || defaultEquipped || (owned && !wallet.account)}
+        aria-pressed={owned ? equipped : undefined}
+        onClick={owned ? () => void wallet.equip(equipped ? DEFAULT_THEME_ID : theme.themeId) : details}
+      >
+        {owned ? (defaultEquipped ? "장착 완료" : equipped ? "장착 취소" : "테마 장착") : (
+          <><Coins size={19} /> {theme.price.toLocaleString("ko-KR")} · {wallet.account ? "구매하기" : "상세 보기"}</>
+        )}
+      </button>
+    </Carousel>
   );
 }

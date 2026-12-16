@@ -8,7 +8,7 @@ import {
   ShopThemeCard,
   ShopThemeDialog,
 } from "../components/shop";
-import type { ShopTheme } from "../features/shop";
+import { displayThemes, type ShopTheme } from "../features/shop";
 import type { GameThemeId } from "../features/themes";
 import {
   useShopCatalog,
@@ -19,6 +19,7 @@ import {
 interface ShopCatalogProps {
   state: ShopCatalogState;
   wallet: ShopAccountState;
+  unlocked: string | null;
   onRetry: () => void;
   onOpenDetails: (theme: ShopTheme, trigger: HTMLButtonElement) => void;
 }
@@ -26,6 +27,7 @@ interface ShopCatalogProps {
 function ShopCatalog({
   state,
   wallet,
+  unlocked,
   onRetry,
   onOpenDetails,
 }: ShopCatalogProps) {
@@ -46,48 +48,18 @@ function ShopCatalog({
       </div>
     );
   }
-  if (state.data.items.length === 0) {
+  const themes = displayThemes(state.data, state.appliedSort);
+  if (!themes.length) {
     return <p className="shop-status">아직 등록된 상품이 없어요.</p>;
   }
-  const renderCard = (theme: ShopTheme) => (
+  return (
     <ShopThemeCard
-      key={theme.themeId}
-      theme={theme}
+      key={`${state.data.page}:${state.appliedSort}`}
+      unlocked={unlocked}
+      themes={themes}
       wallet={wallet}
       onOpenDetails={onOpenDetails}
     />
-  );
-  if (!wallet.account) {
-    return <div className="shop-grid">{state.data.items.map(renderCard)}</div>;
-  }
-
-  const ownedIds = new Set([
-    ...wallet.account.ownedThemeIds,
-    wallet.account.equippedThemeId,
-  ]);
-  const owned = state.data.items.filter(({ themeId }) => ownedIds.has(themeId));
-  const unowned = state.data.items.filter(
-    ({ themeId }) => !ownedIds.has(themeId),
-  );
-  const groups = [
-    { id: "owned", title: "보유 테마", themes: owned },
-    { id: "unowned", title: "미보유 테마", themes: unowned },
-  ];
-
-  // Keep cards under the same parent when a purchase moves them between groups.
-  return (
-    <div className="shop-grid">
-      {groups.flatMap(({ id, title, themes }) =>
-        themes.length
-          ? [
-              <h3 className="shop-group-heading" key={`heading-${id}`}>
-                {title}
-              </h3>,
-              ...themes.map(renderCard),
-            ]
-          : [],
-      )}
-    </div>
   );
 }
 
@@ -104,12 +76,14 @@ export default function ShopScreen({
 }) {
   const { catalog, page, sort, setPage, changeSort, retry } = useShopCatalog();
   const [selectedTheme, setSelectedTheme] = useState<ShopTheme | null>(null);
+  const [unlocked, setUnlocked] = useState<string | null>(null);
   const detailsTrigger = useRef<HTMLButtonElement | null>(null);
   const totalPages = catalog.status === "ready" ? catalog.data.totalPages : 0;
   const visiblePage = catalog.status === "ready" ? catalog.data.page : page;
   const pending = catalog.status === "loading" || catalog.refreshing;
 
   function openDetails(theme: ShopTheme, trigger: HTMLButtonElement) {
+    setUnlocked(null);
     detailsTrigger.current = trigger;
     setSelectedTheme(theme);
   }
@@ -154,7 +128,13 @@ export default function ShopScreen({
           )}
           <div className="shop-toolbar">
             <h2 id="shop-products-title">블록 테마</h2>
-            <ShopSortMenu value={sort} onChange={changeSort} />
+            <ShopSortMenu
+              value={sort}
+              onChange={(next) => {
+                setUnlocked(null);
+                changeSort(next);
+              }}
+            />
           </div>
           {catalog.status === "ready" && catalog.refreshError && (
             <div className="shop-error-actions">
@@ -166,6 +146,7 @@ export default function ShopScreen({
           )}
           <div aria-live="polite" aria-busy={pending}>
             <ShopCatalog
+              unlocked={unlocked}
               state={catalog}
               wallet={wallet}
               onRetry={retry}
@@ -200,6 +181,7 @@ export default function ShopScreen({
       <ShopThemeDialog
         theme={selectedTheme}
         wallet={wallet}
+        onPurchased={setUnlocked}
         onClose={closeDetails}
         onDevPreview={onDevPreview}
       />

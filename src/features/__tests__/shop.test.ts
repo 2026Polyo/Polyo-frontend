@@ -1,8 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { getPreviewThemes } from "../shop";
+import { displayThemes, getPreviewThemes } from "../shop";
 import { getThemePresentation } from "../themePresentation";
 
 describe("ERD 기반 상점 테마 어댑터", () => {
+  it("includes the free default theme exactly once and respects the selected sort", async () => {
+    const { data } = await getPreviewThemes(1, "name,asc");
+    const items = displayThemes(data, "name,asc");
+    expect(items.map((item) => item.name)).toEqual([
+      "고양이 드림", "기본 테마", "네온 나이트", "마인크래프트", "젤리 팝",
+    ]);
+    expect(displayThemes({ ...data, items }, "price,asc")).toHaveLength(5);
+    expect(displayThemes(data, "price,asc")[0].themeId).toBe("theme_classic");
+    expect(displayThemes(data, "price,desc")[4].themeId).toBe("theme_classic");
+    expect(data.items).toHaveLength(4);
+  });
   it("keeps presentation fields out of the theme DTO", async () => {
     const { data } = await getPreviewThemes(1, "price,asc");
     expect(Object.keys(data.items[0]).sort()).toEqual([
