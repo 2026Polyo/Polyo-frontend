@@ -6,6 +6,14 @@ export const PracticeStage = styled.section`
     margin-inline: auto;
   }
 
+  main.practice-shell[data-game-theme="theme_neon"] & {
+    --text-strong: var(--menu-ink);
+    --text-body: #385e84;
+    --text-muted: #5e7d9c;
+    --surface-card: #fbfdff;
+    --surface-card-border: #b5d9f7;
+  }
+
   .practice-workspace {
     display: grid;
     grid-template-columns: minmax(0, 530px) minmax(220px, 300px);
@@ -43,6 +51,186 @@ export const PracticeStage = styled.section`
     min-width: 0;
     font-size: 13px;
     font-weight: 800;
+  }
+
+  .practice-theme-label {
+    flex: none;
+    color: var(--text-strong);
+    font-size: 13px;
+    font-weight: 800;
+  }
+
+  .practice-theme-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+    min-height: 42px;
+    padding: 6px 12px;
+    color: var(--text-strong);
+    background: var(--menu-blue-button);
+    border: 1px solid #579ee5;
+    box-shadow: inset 0 0 0 2px #edfaff, 0 3px #72a9e2;
+    border-radius: var(--radius-md);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .practice-theme-trigger span:last-child {
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .practice-theme-trigger:hover {
+    filter: brightness(1.03);
+    transform: translateY(-1px);
+  }
+
+  .practice-theme-trigger:active {
+    transform: translateY(2px);
+    box-shadow: inset 0 0 0 2px #edfaff, 0 1px #72a9e2;
+  }
+
+  .practice-theme-trigger:focus-visible,
+  .practice-theme-option:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  .practice-theme-dialog {
+    width: min(680px, calc(100vw - 28px));
+    max-height: min(760px, calc(100dvh - 28px));
+    margin: auto;
+    padding: 22px;
+    color: var(--text-strong);
+    background: var(--menu-paper);
+    border: 2px solid white;
+    border-radius: clamp(19px, 4vw, 29px);
+    box-shadow: 0 10px 22px var(--menu-paper-shadow);
+  }
+
+  .practice-theme-dialog::backdrop {
+    background: #10275e99;
+  }
+
+  .practice-theme-dialog-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+  }
+
+  .practice-theme-dialog-header {
+    padding: 4px 42px 16px 2px;
+  }
+
+  .practice-theme-dialog-kicker {
+    display: block;
+    margin-bottom: 3px;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 800;
+  }
+
+  .practice-theme-dialog h2 {
+    margin: 0;
+    color: var(--menu-ink);
+    font-size: clamp(22px, 5vw, 30px);
+    font-weight: 950;
+  }
+
+  .practice-theme-dialog-header p {
+    margin: 5px 0 0;
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+
+  .practice-theme-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    max-height: calc(100dvh - 170px);
+    overflow-y: auto;
+    padding: 2px;
+    scrollbar-width: thin;
+  }
+
+  .practice-theme-option {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    color: var(--text-strong);
+    background: var(--surface-card);
+    border: 2px solid var(--surface-card-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+  }
+
+  .practice-theme-option:hover {
+    transform: translateY(-2px);
+    border-color: #579ee5;
+    box-shadow: var(--shadow-md);
+  }
+
+  .practice-theme-option.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent), var(--shadow-md);
+  }
+
+  .practice-theme-option .shop-preview {
+    width: 100%;
+    padding: 12px 10px 10px;
+  }
+
+  .practice-theme-option .shop-preview-board {
+    width: min(100%, 148px);
+    padding: 7px;
+  }
+
+  .practice-theme-option .shop-swatches {
+    margin-top: 9px;
+  }
+
+  .practice-theme-option-name {
+    display: block;
+    padding: 11px 13px 13px;
+    color: var(--menu-ink);
+    font-size: 14px;
+    font-weight: 900;
+  }
+
+  .practice-theme-option-check {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    padding: 4px 7px;
+    color: white;
+    background: var(--accent);
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 900;
+  }
+
+  @media (max-width: 480px) {
+    .practice-theme-dialog {
+      padding: 16px;
+    }
+
+    .practice-theme-options {
+      grid-template-columns: 1fr;
+    }
   }
 
   .practice-controls select {
