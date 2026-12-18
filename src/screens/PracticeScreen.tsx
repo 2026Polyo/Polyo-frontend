@@ -320,15 +320,15 @@ export default function PracticeScreen({
           </div>
         </PracticeStage>
         {selection.cursorPiece &&
-          selection.cursorPoint &&
+          selection.cursorVisible &&
           selection.cursorAnchorOffset && (
             <PracticeCursorLayer aria-hidden="true">
               <div
                 className={`cursor-piece ${selection.invalidPreview ? "invalid" : ""}`}
+                ref={selection.cursorRef}
                 style={{
-                  left: selection.cursorPoint.x,
-                  top: selection.cursorPoint.y,
-                  transform: `translate(-${selection.cursorAnchorOffset.x}px, -${selection.cursorAnchorOffset.y}px)`,
+                  marginLeft: -selection.cursorAnchorOffset.x,
+                  marginTop: -selection.cursorAnchorOffset.y,
                 }}
               >
                 <PieceShape
