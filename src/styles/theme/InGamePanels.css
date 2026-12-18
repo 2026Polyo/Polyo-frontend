@@ -1,0 +1,116 @@
+.play-shell[data-game-theme="theme_neon"] {
+  --modal-bg: #101827;
+  --modal-surface: #17263b;
+  --modal-surface-soft: #20334d;
+  --modal-border: #456581;
+  --modal-text: #eefaff;
+  --modal-text-body: #d0e4ef;
+  --modal-text-muted: #a9c4d4;
+  --augment-icon: linear-gradient(145deg, #126b87, #24549d);
+  --augment-new: #89f7ee;
+  --augment-new-glow: #36e8dc70;
+  --augment-overlay: #030915ba;
+  --accent: #25aabc;
+}
+
+.play-shell[data-game-theme="theme_jelly"] {
+  --modal-bg: #fff9ff;
+  --modal-surface: #fffaff;
+  --modal-surface-soft: #f1e3fa;
+  --modal-border: #d3b6e3;
+  --modal-text: #4e3e69;
+  --modal-text-body: #685476;
+  --modal-text-muted: #786187;
+  --augment-icon: linear-gradient(145deg, #dda2de, #a77bcf);
+  --augment-new: #8d467f;
+  --augment-new-glow: #d99edc80;
+  --augment-overlay: #70527d80;
+}
+
+.play-shell[data-game-theme="theme_cat"] {
+  --modal-bg: #fff9fb;
+  --modal-surface: #fffafb;
+  --modal-surface-soft: #f5e7f4;
+  --modal-border: #d9c2db;
+  --modal-text: #554365;
+  --modal-text-body: #6c587d;
+  --modal-text-muted: #796781;
+  --panel-dark: #f4e8f5;
+  --panel-dark-border: #d7c3dc;
+  --panel-slot: #fff8fd;
+  --panel-slot-hover: #f2e1f1;
+  --panel-slot-empty: #e9dfed;
+  --tray-slot: #e5d9ed;
+  --tray-slot-border: #ccb7d8;
+  --accent: #a35f97;
+  --accent-strong: #805078;
+  --augment-icon: linear-gradient(145deg, #e9a7cb, #bf8ac1);
+  --augment-new: #985182;
+  --augment-new-glow: #e2a3c980;
+  --augment-overlay: #62496980;
+}
+
+.play-shell[data-game-theme="theme_minecraft"] {
+  --modal-bg: #c6c6c6;
+  --modal-surface: #e5e5e5;
+  --modal-surface-soft: #d4d4d4;
+  --modal-border: #555;
+  --modal-text: #222;
+  --modal-text-body: #383838;
+  --modal-text-muted: #4d4d4d;
+  --modal-shadow-lg: inset 2px 2px #fff, inset -3px -3px #555, 0 8px 20px #0005;
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 3px;
+  --radius-xl: 3px;
+  --augment-icon: linear-gradient(145deg, #8fb863, #567e36);
+  --augment-new: #315d1f;
+  --augment-new-glow: #79a95370;
+  --augment-overlay: #0009;
+}
+
+.play-shell:is([data-game-theme="theme_neon"], [data-game-theme="theme_jelly"], [data-game-theme="theme_cat"], [data-game-theme="theme_minecraft"]) :is(.augment-choice-backdrop, .augment-sheet-backdrop, .deck-backdrop, .reroll-backdrop, .block-reward-backdrop) {
+  background: var(--augment-overlay);
+}
+
+.play-shell:is([data-game-theme="theme_neon"], [data-game-theme="theme_jelly"], [data-game-theme="theme_cat"], [data-game-theme="theme_minecraft"]) :is(.augment-choice-icon, .augment-card-icon, .augment-detail-icon, .undo-item-icon) {
+  background: var(--augment-icon);
+  color: white;
+}
+
+.play-shell:is([data-game-theme="theme_neon"], [data-game-theme="theme_jelly"], [data-game-theme="theme_cat"], [data-game-theme="theme_minecraft"]) .augment-choice-card.new {
+  border-color: var(--augment-new);
+  box-shadow: 0 0 0 2px var(--augment-new-glow), 0 0 20px var(--augment-new-glow), var(--modal-shadow-lg);
+}
+
+.play-shell:is([data-game-theme="theme_neon"], [data-game-theme="theme_jelly"], [data-game-theme="theme_cat"], [data-game-theme="theme_minecraft"]) :is(.augment-choice-new, .augment-choice-card.new .augment-choice-title) {
+  color: var(--augment-new);
+  text-shadow: none;
+}
+
+.play-shell:is([data-game-theme="theme_jelly"], [data-game-theme="theme_cat"], [data-game-theme="theme_minecraft"]) :is(.augment-hud-button, .undo-item, .undo-item-label, .undo-items-head strong, .deck-view-button) {
+  color: var(--text-body);
+}
+
+.play-shell:is([data-game-theme="theme_jelly"], [data-game-theme="theme_cat"], [data-game-theme="theme_minecraft"]) :is(.augment-level, .undo-item-detail) {
+  color: var(--modal-text);
+}
+
+.play-shell:is([data-game-theme="theme_jelly"], [data-game-theme="theme_cat"], [data-game-theme="theme_minecraft"]) :is(.augment-detail-copy span, .augment-sheet-icon, .undo-item-status, .deck-heading span, .reroll-heading span, .block-reward-heading span) {
+  color: var(--accent-strong);
+}
+
+.play-shell:is([data-game-theme="theme_jelly"], [data-game-theme="theme_cat"], [data-game-theme="theme_minecraft"]) .augment-sheet-grabber {
+  background: var(--modal-border);
+}
+
+.play-shell[data-game-theme="theme_minecraft"] :is(.augment-choice-card, .augment-sheet, .augment-detail-panel, .deck-panel, .reroll-panel, .block-reward-panel, .undo-items) {
+  box-shadow: var(--modal-shadow-lg);
+}
+
+@media (max-width: 1199px), (orientation: portrait) {
+  .play-shell:is([data-game-theme="theme_neon"], [data-game-theme="theme_jelly"], [data-game-theme="theme_cat"], [data-game-theme="theme_minecraft"]) .undo-item-icon {
+    background: none;
+    color: var(--accent-strong);
+  }
+}

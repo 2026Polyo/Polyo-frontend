@@ -40,6 +40,7 @@ import type { GameRewardSession } from "../features/gameReward";
 import GameRewardStatus from "../components/GameRewardStatus";
 import ErrorMessage from "../components/ErrorMessage";
 import { ThemeScope } from "../components/theme";
+import "../styles/theme/InGamePanels.css";
 import type { BoardFeedback, GameThemeId } from "../features/themes";
 import type { SpecialPieceGroups } from "../types";
 
