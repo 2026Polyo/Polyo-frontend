@@ -1,3 +1,4 @@
+import { jellyTexture } from "./jellyTextures";
 import spaceImage from "../../asset/theme/neon-space.jpg";
 import catMeow from "../../asset/sound/cat/meow.mp3";
 import type { CSSProperties } from "react";
@@ -194,6 +195,7 @@ export function getThemeTileStyle(
   if (theme.tileStyle === "classic" || !color) return undefined;
   return {
     "--theme-tile-color": getThemeTileColor(theme, color),
+    ...(theme.tileStyle === "jelly" && { "--jelly-texture": `url("${jellyTexture(color)}")` }),
   } as CSSProperties;
 }
 
