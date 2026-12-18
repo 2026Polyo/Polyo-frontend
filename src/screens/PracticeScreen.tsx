@@ -1,4 +1,4 @@
-import { BackButton } from "../components/MenuControls";
+import { BackButton, CloseButton } from "../components/MenuControls";
 import {
   useCallback,
   useEffect,
@@ -6,13 +6,14 @@ import {
   useMemo,
   useRef,
   useState,
+  type MouseEvent,
 } from "react";
 import { Trophy } from "lucide-react";
 import { useReducedMotion } from "../hooks/useReducedMotion";
 import { Board } from "../components/game";
 import { PieceShape } from "../components/piece";
 import PracticeBlockPalette from "../components/piece/PracticeBlockPalette";
-import { ThemeScope } from "../components/theme";
+import { ThemePreview, ThemeScope } from "../components/theme";
 import { CLEAR_HIGHLIGHT_MS, MAX_SNAP_DISTANCE } from "../constants/config";
 import { EMPTY_BOARD, PIECES } from "../mocks/gameData";
 import { createBoardFeedback, type BoardFeedback } from "../features/themes";
@@ -55,6 +56,70 @@ const NO_CELLS = new Set<string>();
 const PAPER_COLORS = ["#ffcf40", "#a368f8", "#97de2e", "#f34a91", "#2dd2f5"];
 
 type PracticeEffect = { boardFeedback: BoardFeedback; lines: number };
+
+function PracticeThemeDialog({
+  open,
+  selectedThemeId,
+  onSelect,
+  onClose,
+}: {
+  open: boolean;
+  selectedThemeId: GameThemeId;
+  onSelect: (themeId: GameThemeId) => void;
+  onClose: () => void;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  function closeOnBackdrop(event: MouseEvent<HTMLDialogElement>) {
+    if (event.target === event.currentTarget) onClose();
+  }
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="practice-theme-dialog"
+      aria-labelledby="practice-theme-dialog-title"
+      onClose={onClose}
+      onClick={closeOnBackdrop}
+    >
+      <CloseButton
+        className="practice-theme-dialog-close"
+        aria-label="테마 선택 닫기"
+        onClick={onClose}
+      />
+      <div className="practice-theme-dialog-header">
+        <h2 id="practice-theme-dialog-title">테마 선택하기</h2>
+      </div>
+      <div className="practice-theme-options">
+        {THEMES.map((theme) => (
+          <button
+            key={theme.id}
+            className={`practice-theme-option ${selectedThemeId === theme.id ? "selected" : ""}`}
+            type="button"
+            aria-pressed={selectedThemeId === theme.id}
+            onClick={() => {
+              onSelect(theme.id);
+              onClose();
+            }}
+          >
+            <ThemePreview themeId={theme.id} />
+            <span className="practice-theme-option-name">{theme.name}</span>
+            {selectedThemeId === theme.id && (
+              <span className="practice-theme-option-check">선택됨</span>
+            )}
+          </button>
+        ))}
+      </div>
+    </dialog>
+  );
+}
 
 function PracticeDiscovery({ reducedMotion }: { reducedMotion: boolean }) {
   return (
@@ -118,6 +183,7 @@ export default function PracticeScreen({
   const [effect, setEffect] = useState<PracticeEffect | null>(null);
   const [notice, setNotice] = useState("");
   const [audioReady, setAudioReady] = useState(false);
+  const [themePickerOpen, setThemePickerOpen] = useState(false);
   const clearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const feedbackId = useRef(0);
   const audio = useThemeAudio(themeId, audioReady);
@@ -258,28 +324,16 @@ export default function PracticeScreen({
                 <h1 className="menu-title" id="practice-title">숨겨진 연습실</h1>
               </PracticeHeader>
               <div className="practice-controls">
-                <label>
-                  <span id="practice-theme-label">테마</span>
-                  <select
-                    aria-labelledby="practice-theme-label"
-                    value={themeId}
-                    onChange={(event) => {
-                      selection.clearSelection();
-                      setEffect(null);
-                      setNotice("");
-                      setThemeId(
-                        THEMES.find(({ id }) => id === event.target.value)
-                          ?.id ?? CLASSIC_THEME.id,
-                      );
-                    }}
-                  >
-                    {THEMES.map(({ id, name }) => (
-                      <option key={id} value={id}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <span className="practice-theme-label">테마</span>
+                <button
+                  className="practice-theme-trigger"
+                  type="button"
+                  onClick={() => setThemePickerOpen(true)}
+                  aria-haspopup="dialog"
+                >
+                  <span>{THEMES.find(({ id }) => id === themeId)?.name}</span>
+                  <span aria-hidden="true">테마 선택하기</span>
+                </button>
               </div>
               <Board
                 board={board}
@@ -318,6 +372,17 @@ export default function PracticeScreen({
               onPieceActivate={activatePiece}
             />
           </div>
+          <PracticeThemeDialog
+            open={themePickerOpen}
+            selectedThemeId={themeId}
+            onSelect={(nextThemeId) => {
+              selection.clearSelection();
+              setEffect(null);
+              setNotice("");
+              setThemeId(nextThemeId);
+            }}
+            onClose={() => setThemePickerOpen(false)}
+          />
         </PracticeStage>
         {selection.cursorPiece &&
           selection.cursorPoint &&
