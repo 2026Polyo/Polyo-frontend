@@ -3,7 +3,7 @@ import { fetchRanking } from "../ranking";
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("ranking pagination", () => {
+describe("ranking", () => {
   it("supports older servers that return the full list", async () => {
     const rankings = Array.from({ length: 25 }, (_, index) => ({
       rank: index + 1, userId: String(index + 1), nickname: `user${index + 1}`, score: 100 - index,
@@ -12,10 +12,10 @@ describe("ranking pagination", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200,
       json: async () => ({ success: true, data: { type: "normal", rankings } }) }));
 
-    const result = await fetchRanking("normal", 1, "1");
-    expect(result.rankings.map((entry) => entry.rank)).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+    const result = await fetchRanking("normal", "1");
+    expect(result.rankings.map((entry) => entry.rank)).toEqual(Array.from({ length: 10 }, (_, index) => index + 1));
     expect(result.totalPages).toBe(3);
-    expect(fetch).toHaveBeenCalledWith(expect.stringContaining("page=1&size=10"), expect.anything());
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining("page=0&size=10"), expect.anything());
     expect(result.myRanking?.rank).toBe(1);
   });
 
@@ -26,7 +26,7 @@ describe("ranking pagination", () => {
       json: async () => ({ success: true, data: { type: "hard", rankings: [], page: 0,
         size: 10, totalElements: 30, totalPages: 3, myRanking } }) }));
 
-    const result = await fetchRanking("hard", 0, "30");
+    const result = await fetchRanking("hard", "30");
     expect(result.totalPages).toBe(3);
     expect(result.myRanking).toEqual(myRanking);
   });

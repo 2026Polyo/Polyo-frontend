@@ -41,13 +41,12 @@ const RANKING_PAGE_SIZE = 10;
 
 export async function fetchRanking(
   type: RankingType,
-  page = 0,
   currentUserId = "",
 ): Promise<RankingResponse> {
   const token = localStorage.getItem(AUTH_TOKEN_KEY);
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}/api/v1/rankings?type=${type}&page=${page}&size=${RANKING_PAGE_SIZE}`, {
+    response = await fetch(`${API_BASE_URL}/api/v1/rankings?type=${type}&page=0&size=${RANKING_PAGE_SIZE}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
   } catch {
@@ -71,8 +70,8 @@ export async function fetchRanking(
   const size = RANKING_PAGE_SIZE;
   return {
     type: data.type,
-    rankings: data.rankings.slice(page * size, (page + 1) * size),
-    page,
+    rankings: data.rankings.slice(0, size),
+    page: 0,
     size,
     totalElements: data.rankings.length,
     totalPages: Math.ceil(data.rankings.length / size),
