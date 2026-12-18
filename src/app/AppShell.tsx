@@ -11,6 +11,7 @@ import {
 import { ThemeScope } from "../components/theme";
 import { getGameTheme, type GameThemeId } from "../features/themes";
 import { useShopAccount } from "../hooks/shop";
+import { useGiftPreview } from "../hooks/shop/useGiftPreview";
 import { AppRouter } from "../router";
 import { clearAuth, type AuthUser } from "../api";
 
@@ -39,13 +40,15 @@ export default function AppShell({ user, onUserChange }: AppShellProps) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [devPreviewThemeId, setDevPreviewThemeId] =
     useState<GameThemeId | null>(null);
-  const shopAccount = useShopAccount(user.id);
+  const serverAccount = useShopAccount(user.id);
+  const shopAccount = useGiftPreview(serverAccount, user.id);
   const equippedThemeId = getGameTheme(shopAccount.account?.equippedThemeId).id;
   const activeThemeId = devPreviewThemeId ?? equippedThemeId;
   const { gamePhase, playScreenProps, startScreenProps } = useGameSession(
     true,
     activeThemeId,
     user.id,
+    () => void shopAccount.refresh(),
   );
   const [multiplayerView, setMultiplayerView] = useState<
     "home" | "lobby" | "create"
@@ -75,7 +78,7 @@ export default function AppShell({ user, onUserChange }: AppShellProps) {
   if (activeRoom) {
     return (
       <Suspense fallback={null}>
-        <ThemeScope themeId={equippedThemeId}>
+        <ThemeScope themeId={getGameTheme(serverAccount.account?.equippedThemeId).id}>
           <MatchGameScreen
             onExit={() => {
               clearActiveRoom();
@@ -105,6 +108,7 @@ export default function AppShell({ user, onUserChange }: AppShellProps) {
 
   const homeRoute = (
     <HomeRouter
+      giftReady={shopAccount.account?.christmasGiftReady}
       gamePhase={gamePhase}
       playScreenProps={playScreenProps}
       startScreenProps={startScreenProps}

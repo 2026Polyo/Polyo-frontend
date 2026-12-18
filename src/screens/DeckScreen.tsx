@@ -1,3 +1,4 @@
+import { BranchKnot, ChristmasTree, Snowfall, TreeSpace, WinterDeck, ornament } from "../components/ChristmasTree";
 import { useDragPosition } from "../hooks/useDragPosition";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Check, Layers, Shuffle, Sparkles } from "lucide-react";
@@ -42,6 +43,10 @@ export default function DeckScreen({
   onAddBase, onRemoveBase, onAddSpecial, onRemoveSpecial, onRandomizeDeck, onCloseDeck,
 }: GameSessionResult["startScreenProps"]) {
   const theme = useGameTheme();
+  const christmas = theme.id === "theme_christmas";
+  const Screen = christmas ? WinterDeck : "main";
+  const [intro, setIntro] = useState(christmas);
+  const Space = christmas ? TreeSpace : "div";
   const dragged = useRef(false);
   const space = useRef<HTMLDivElement>(null);
   const library = useRef<HTMLElement>(null);
@@ -146,8 +151,19 @@ export default function DeckScreen({
     let replaced = existing;
     if (!existing && full) {
       let nearest = Infinity;
-      for (const item of layout) {
+      for (const [index, item] of layout.entries()) {
         if (Boolean(item.piece.special) !== Boolean(piece.special)) continue;
+        if (christmas && point) {
+          const slot = ornament(item.piece, index, size.width, size.height);
+          const { rows, cols } = pieceBounds(item.piece);
+          const distance = Math.hypot(point.x - slot.left - cols * slot.step / 2,
+            point.y - slot.top - rows * slot.step / 2);
+          if (distance < nearest) {
+            nearest = distance;
+            replaced = item;
+          }
+          continue;
+        }
         for (const [row, col] of item.piece.cells) {
           const distance = target
             ? Math.hypot(item.x + col + 0.5 - target.x, item.y + row + 0.5 - target.y)
@@ -237,9 +253,12 @@ export default function DeckScreen({
   const frame = view;
 
   return (
-    <main className="deck-screen menu-scene" data-game-theme={theme.id}
+    <Screen className="deck-screen menu-scene" data-game-theme={theme.id}
+      onPointerDownCapture={intro ? () => setIntro(false) : undefined}
+      onKeyDownCapture={intro ? () => setIntro(false) : undefined}
       onPointerMove={move} onPointerUp={end} onPointerCancel={cancelDrag}
       onKeyDown={event => { if (event.key === "Escape") { cancelDrag(); setSwap(null); } }}>
+      {christmas && <Snowfall />}
       <header className="builder-header">
         <BackButton onClick={onCloseDeck} />
         <h1 className="menu-title">덱 구성</h1>
@@ -259,9 +278,15 @@ export default function DeckScreen({
               onRandomizeDeck();
             }}><Shuffle size={16} /> 랜덤 덱 구성</button>
           </div>
-          <div className="builder-space" ref={space}>
+          <Space className="builder-space" ref={space} data-intro={intro || undefined}>
+            {christmas && <ChristmasTree />}
             {theme.tileStyle === "cat" && <CatPawDefinition id={pawId} />}
-            {shown.map(({ piece, x, y }) => (
+            {shown.map(({ piece, x, y }, index) => {
+              if (christmas && !size.width) return null;
+              const hanger = christmas ? ornament(piece, index, size.width, size.height) : null;
+              const slot = hanger ?? { left: frame.x + x * frame.step, top: frame.y + y * frame.step, step: frame.step };
+              const shape = <PieceShape piece={piece} cellSize={slot.step - 2} cellGap={2} />;
+              return (
               <button key={piece.id} className="placed-block"
                 data-clearing={clearingId === piece.id || undefined}
                 ref={(element) => {
@@ -269,16 +294,23 @@ export default function DeckScreen({
                   else blockElements.current.delete(piece.id);
                 }}
                 aria-label={blockName(piece) + (swap ? " 교체" : " 덱에서 빼기")}
-                style={{ left: frame.x + x * frame.step, top: frame.y + y * frame.step }}
+                style={{ left: slot.left, top: slot.top, ...(hanger && {
+                  "--cord": `${hanger.cord}px`, "--hook": `${hanger.hook}px`, "--order": shown.length - 1 - index,
+                }) }}
                 onClick={() => {
                   if (clearTimer.current) return;
                   if (!swap) return removeWithEffect(piece);
                   if (Boolean(swap.special) !== Boolean(piece.special)) return;
                   const [row, col] = piece.cells[0];
-                  commit(swap, { x: view.x + (x + col + 0.5) * view.step, y: view.y + (y + row + 0.5) * view.step });
+                  commit(swap, christmas ? { x: slot.left + 2, y: slot.top + 2 } : { x: view.x + (x + col + 0.5) * view.step, y: view.y + (y + row + 0.5) * view.step });
                   setSwap(null);
                 }}>
-                <PieceShape piece={piece} cellSize={frame.step - 2} cellGap={2} />
+                {hanger ? (
+                  <>
+                    <BranchKnot />
+                    <span className="pendant">{shape}</span>
+                  </>
+                ) : shape}
                 {clearingId === piece.id && <DeckClearEffect piece={piece} />}
                 {theme.tileStyle === "cat" && (
                   <span className="deck-cat-preview" aria-hidden="true" style={{
@@ -295,7 +327,7 @@ export default function DeckScreen({
                 {!movingPiece && (
                   <span
                     className="placed-block-info"
-                    data-below={frame.y + y * frame.step < 100 || undefined}
+                    data-below={slot.top < 100 || undefined}
                     aria-hidden="true"
                   >
                     <strong>{blockName(piece)}</strong>
@@ -303,8 +335,9 @@ export default function DeckScreen({
                   </span>
                 )}
               </button>
-            ))}
-          </div>
+              );
+            })}
+          </Space>
         </section>
         <section className="builder-library" ref={library}>
           <h2>보유 블록</h2>
@@ -343,6 +376,6 @@ export default function DeckScreen({
         ref={cursor.bind}>
         <PieceShape piece={movingPiece} cellSize={view.step - 2} cellGap={2} />
       </div>}
-    </main>
+    </Screen>
   );
 }

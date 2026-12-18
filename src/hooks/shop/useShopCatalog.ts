@@ -9,6 +9,7 @@ export type ShopCatalogState =
   | {
       status: "ready";
       data: ThemePage;
+      appliedSort: string;
       refreshing: boolean;
       refreshError: ReportedError | null;
     };
@@ -35,6 +36,7 @@ export function useShopCatalog() {
           setCatalog({
             status: "ready",
             data,
+            appliedSort: sort,
             refreshing: false,
             refreshError: null,
           });
@@ -63,6 +65,7 @@ export function useShopCatalog() {
   }, [page, sort, retryCount]);
 
   function changeSort(nextSort: string) {
+    if (nextSort === sort && page === 1) setRetryCount((count) => count + 1);
     setSort(nextSort);
     setPage(1);
   }
@@ -76,7 +79,9 @@ export function useShopCatalog() {
   return {
     catalog,
     page,
-    sort,
+    sort: catalog.status === "ready" && catalog.refreshError
+      ? catalog.appliedSort
+      : sort,
     setPage: changePage,
     changeSort,
     retry: () => setRetryCount((count) => count + 1),

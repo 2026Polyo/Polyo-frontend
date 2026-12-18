@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { completionId } from "../api/scores";
 import {
   AUGMENT_CHOICE_DELAY_MS,
   CLEAR_HIGHLIGHT_MS,
@@ -127,6 +128,7 @@ export function useGameSession(
   isAuthenticated = false,
   themeId: GameThemeId = "theme_classic",
   userId?: string,
+  onScoreSaved?: () => void,
 ) {
   const [initialGame] = useState(loadSavedGame);
   const [gameMode, setGameMode] = useState<GameMode>(
@@ -579,8 +581,9 @@ export function useGameSession(
     if (!gameOver || scoreSavedRef.current) return;
 
     scoreSavedRef.current = true;
-    void saveGameScore(gameMode, score)
+    void saveGameScore(gameMode, score, completionId())
       .then((saved) => {
+        onScoreSaved?.();
         setDatabaseBestScores((current) =>
           gameMode === "normal"
             ? { ...current, normalBestScore: saved.bestScore }
