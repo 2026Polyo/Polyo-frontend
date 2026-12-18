@@ -507,7 +507,7 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
 
   return (
     <main
-      className={`app-shell play-shell match-shell${selection.cursorPoint ? " has-cursor-piece" : ""}`}
+      className={`app-shell play-shell match-shell${selection.cursorVisible ? " has-cursor-piece" : ""}`}
       data-game-theme={theme.id}
     >
       {playing && (
@@ -707,14 +707,14 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
               : "블록을 끌어 놓거나, 블록과 놓을 칸을 차례로 누르세요"}
         </p>
         {selection.cursorPiece &&
-          selection.cursorPoint &&
+          selection.cursorVisible &&
           selection.cursorAnchorOffset && (
             <div
               className={`cursor-piece ${selection.invalidPreview ? "invalid" : ""}`}
+              ref={selection.cursorRef}
               style={{
-                left: selection.cursorPoint.x,
-                top: selection.cursorPoint.y,
-                transform: `translate(-${selection.cursorAnchorOffset.x}px, -${selection.cursorAnchorOffset.y}px)`,
+                marginLeft: -selection.cursorAnchorOffset.x,
+                marginTop: -selection.cursorAnchorOffset.y,
               }}
             >
               <PieceShape

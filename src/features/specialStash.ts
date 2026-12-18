@@ -9,7 +9,6 @@ const LOADOUT_KEY = "block-blast-special-loadout";
 const BASE_LOADOUT_KEY = "block-blast-base-loadout";
 const UNLOCKED_KEY = "block-blast-unlocked-blocks";
 
-export const MAX_STASH = 24;
 export const MAX_LOADOUT = 2;
 export const MAX_BASE_DECK = 10;
 
@@ -41,9 +40,11 @@ export function baseLoadoutsEqual(left: string[], right: string[]): boolean {
   return arraysEqual(left, right);
 }
 
-export function loadStash(): PieceTemplate[] {
+const accountKey = (key: string, userId?: string) => userId ? `${key}:user:${userId}` : key;
+
+export function loadStash(userId?: string): PieceTemplate[] {
   try {
-    const raw = localStorage.getItem(STASH_KEY);
+    const raw = localStorage.getItem(accountKey(STASH_KEY, userId));
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? (parsed.filter(isValidSpecialPiece) as PieceTemplate[]) : [];
   } catch {
@@ -51,24 +52,23 @@ export function loadStash(): PieceTemplate[] {
   }
 }
 
-export function saveStash(stash: PieceTemplate[]): void {
+export function saveStash(stash: PieceTemplate[], userId?: string): void {
   try {
-    localStorage.setItem(STASH_KEY, JSON.stringify(stash));
+    localStorage.setItem(accountKey(STASH_KEY, userId), JSON.stringify(stash));
   } catch {
     // ignore quota / serialization errors
   }
 }
 
-// Add a newly earned special, de-duplicated by id (type + shape), capped to MAX_STASH (oldest dropped).
+// Unlocked blocks are permanent and de-duplicated by id (type + shape).
 export function addToStash(stash: PieceTemplate[], piece: PieceTemplate): PieceTemplate[] {
   if (stash.some((entry) => entry.id === piece.id)) return stash;
-  const next = [...stash, piece];
-  return next.length > MAX_STASH ? next.slice(next.length - MAX_STASH) : next;
+  return [...stash, piece];
 }
 
-export function loadLoadout(): string[] {
+export function loadLoadout(userId?: string): string[] {
   try {
-    const raw = localStorage.getItem(LOADOUT_KEY);
+    const raw = localStorage.getItem(accountKey(LOADOUT_KEY, userId));
     const parsed = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(parsed)) return [];
     return (parsed.filter((id) => typeof id === "string") as string[]).slice(0, MAX_LOADOUT);
@@ -77,9 +77,9 @@ export function loadLoadout(): string[] {
   }
 }
 
-export function saveLoadout(ids: string[]): void {
+export function saveLoadout(ids: string[], userId?: string): void {
   try {
-    localStorage.setItem(LOADOUT_KEY, JSON.stringify(ids.slice(0, MAX_LOADOUT)));
+    localStorage.setItem(accountKey(LOADOUT_KEY, userId), JSON.stringify(ids.slice(0, MAX_LOADOUT)));
   } catch {
     // ignore
   }
@@ -99,9 +99,9 @@ export function getLoadoutPieces(stash: PieceTemplate[], loadoutIds: string[]): 
 
 // The base deck the player carries into the next game — a list of base piece ids, duplicates
 // allowed (to weight the tray), capped to MAX_BASE_DECK. Defaults to the full base catalog.
-export function loadBaseLoadout(): string[] {
+export function loadBaseLoadout(userId?: string): string[] {
   try {
-    const raw = localStorage.getItem(BASE_LOADOUT_KEY);
+    const raw = localStorage.getItem(accountKey(BASE_LOADOUT_KEY, userId));
     if (!raw) return normalizeBaseLoadout([]);
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return normalizeBaseLoadout([]);
@@ -114,18 +114,18 @@ export function loadBaseLoadout(): string[] {
   }
 }
 
-export function saveBaseLoadout(ids: string[]): void {
+export function saveBaseLoadout(ids: string[], userId?: string): void {
   try {
-    localStorage.setItem(BASE_LOADOUT_KEY, JSON.stringify(normalizeBaseLoadout(ids)));
+    localStorage.setItem(accountKey(BASE_LOADOUT_KEY, userId), JSON.stringify(normalizeBaseLoadout(ids)));
   } catch {
     // ignore
   }
 }
 
 // Non-tetromino base shapes the player has unlocked through play.
-export function loadUnlockedBlocks(): string[] {
+export function loadUnlockedBlocks(userId?: string): string[] {
   try {
-    const raw = localStorage.getItem(UNLOCKED_KEY);
+    const raw = localStorage.getItem(accountKey(UNLOCKED_KEY, userId));
     const parsed = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(parsed)) return [];
     return [
@@ -140,9 +140,9 @@ export function loadUnlockedBlocks(): string[] {
   }
 }
 
-export function saveUnlockedBlocks(ids: string[]): void {
+export function saveUnlockedBlocks(ids: string[], userId?: string): void {
   try {
-    localStorage.setItem(UNLOCKED_KEY, JSON.stringify(ids));
+    localStorage.setItem(accountKey(UNLOCKED_KEY, userId), JSON.stringify(ids));
   } catch {
     // ignore
   }

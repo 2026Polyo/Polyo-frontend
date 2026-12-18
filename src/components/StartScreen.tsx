@@ -41,6 +41,7 @@ function motionFrames(
 }
 
 interface StartScreenProps {
+  unlockSyncFailed?: boolean;
   startFlow: "mode" | "continue" | null;
   hardRequest?: HardGameRequest;
   onModeSelect: (mode: GameMode) => void;
@@ -61,6 +62,7 @@ interface StartScreenProps {
 }
 
 function StartScreen({
+  unlockSyncFailed,
   startFlow,
   hardRequest,
   onModeSelect,
@@ -221,6 +223,9 @@ function StartScreen({
             멀티플레이
           </button>
         </section>
+        {unlockSyncFailed && (
+          <p className="start-unlock-sync-warning" role="status">블록 해금이 이 기기에 저장되었습니다. 서버 연결 후 동기화를 다시 시도합니다.</p>
+        )}
         <nav className="start-utilities" aria-label="부가 메뉴">
           <button className="start-control" onClick={onOpenDeck} type="button">
             <Copy aria-hidden="true" />덱 구성

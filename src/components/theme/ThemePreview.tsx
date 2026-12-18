@@ -1,5 +1,7 @@
+import { useEffect } from "react";
+import { preloadJellyTextures } from "../../features/themes/jellyTextures";
 import { getThemePresentation } from "../../features/themePresentation";
-import { getGameTheme } from "../../features/themes";
+import { getGameTheme, getThemeTileStyle } from "../../features/themes";
 import ThemeFieldBackground from "./ThemeFieldBackground";
 import type { CSSProperties } from "react";
 import MinecraftTile from "./MinecraftTile";
@@ -25,7 +27,11 @@ const CAT_PREVIEW_CELLS = PREVIEW_CELLS.flatMap((cell, index) =>
 
 export default function ThemePreview({ themeId }: { themeId: string }) {
   const { colors, glow, jelly, minecraft, cat } = getThemePresentation(themeId);
-  const background = getGameTheme(themeId).background;
+  const theme = getGameTheme(themeId);
+  const background = theme.background;
+  useEffect(() => {
+    if (jelly) void preloadJellyTextures();
+  }, [jelly]);
   const cells = PREVIEW_CELLS;
   const rows = cells.length / 8;
 
@@ -49,7 +55,7 @@ export default function ThemePreview({ themeId }: { themeId: string }) {
                         ? "transparent"
                         : colors[cell],
                     color: colors[cell],
-                    ...(jelly ? { "--theme-tile-color": colors[cell] } : {}),
+                    ...(jelly && getThemeTileStyle(theme, ["cyan", "lime", "amber", "violet", "rose"][cell])),
                   } as CSSProperties)
                 : undefined
             }

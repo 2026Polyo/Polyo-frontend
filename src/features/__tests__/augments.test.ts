@@ -218,6 +218,24 @@ describe("getNextAugmentStateAfterPlacement", () => {
     const next = getNextAugmentStateAfterPlacement(state, { cleared: 0, trayCompleted: false });
     expect(next.combo).toBe(5);
   });
+
+  it("keeps combo and retain charges when a bonus tray ends without a clear", () => {
+    const state = { ...createInitialAugmentState(), combo: 5, comboRetainCharges: 1, trayClearedLine: false };
+    const next = getNextAugmentStateAfterPlacement(state, { cleared: 0, trayCompleted: true, bonusActive: true });
+    expect(next.combo).toBe(5);
+    expect(next.comboRetainCharges).toBe(1);
+    expect(next.trayClearedLine).toBe(false);
+  });
+
+  it("adds bonus clears to combo without changing the saved regular tray progress", () => {
+    const state = { ...createInitialAugmentState(), combo: 5, trayClearedLine: false };
+    const next = getNextAugmentStateAfterPlacement(state, { cleared: 2, trayCompleted: false, bonusActive: true });
+    expect(next.combo).toBe(7);
+    expect(next.trayClearedLine).toBe(false);
+    expect(getNextAugmentStateAfterPlacement(next, { cleared: 0, trayCompleted: true }).combo).toBe(0);
+    const clearedRegularTray = { ...state, trayClearedLine: true };
+    expect(getNextAugmentStateAfterPlacement(clearedRegularTray, { cleared: 0, trayCompleted: true, bonusActive: true }).trayClearedLine).toBe(true);
+  });
 });
 
 

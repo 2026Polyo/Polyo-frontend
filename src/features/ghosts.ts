@@ -19,8 +19,8 @@ export interface GhostTemplate extends PieceTemplate {
 
 // Build a ghost piece template from a random base shape. The shape is fixed at
 // acquisition time; the id encodes the shape so the tray solver caches it correctly.
-export function createGhostTemplate(): GhostTemplate {
-  const base = PIECES[Math.floor(Math.random() * PIECES.length)];
+export function createGhostTemplate(random = Math.random): GhostTemplate {
+  const base = PIECES[Math.floor(random() * PIECES.length)];
   return {
     id: `ghost-${base.id}`,
     baseId: base.id,

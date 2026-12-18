@@ -11,8 +11,8 @@ export interface EchoTemplate extends PieceTemplate {
 
 // The echo block can be any polyomino shape; its bonus depends on the board state, not the
 // shape. The id encodes the shape so the tray solver caches it correctly.
-export function createEchoTemplate(): EchoTemplate {
-  const base = PIECES[Math.floor(Math.random() * PIECES.length)];
+export function createEchoTemplate(random = Math.random): EchoTemplate {
+  const base = PIECES[Math.floor(random() * PIECES.length)];
   return {
     id: `echo-${base.id}`,
     cells: base.cells.map(([row, col]) => [row, col]),

@@ -1,3 +1,4 @@
+import { useDragPosition } from "./useDragPosition";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MAX_SNAP_DISTANCE } from "../constants/config";
 import {
@@ -39,7 +40,8 @@ export interface UsePieceSelectionResult {
   closestPlacementCell: PlacementPosition | null;
   cursorAnchorOffset: AnchorOffset | null;
   cursorPiece: PieceInstance | null;
-  cursorPoint: PointerPoint | null;
+  cursorVisible: boolean;
+  cursorRef: (node: HTMLDivElement | null) => void;
   handlePieceSelect: (
     piece: PieceInstance,
     event: React.PointerEvent<HTMLButtonElement>,
@@ -66,7 +68,8 @@ export function usePieceSelection({
   const [cursorPiece, setCursorPiece] = useState<PieceInstance | null>(null);
   const [anchorCell, setAnchorCell] = useState<CellCoord | null>(null);
   const [hoverCell, setHoverCell] = useState<PlacementPosition | null>(null);
-  const [cursorPoint, setCursorPoint] = useState<PointerPoint | null>(null);
+  const [cursorVisible, setCursorVisible] = useState(false);
+  const { bind: cursorRef, move: moveCursor, cancel: cancelCursor } = useDragPosition();
   const [boardMetrics, setBoardMetrics] = useState<BoardMetrics>({
     cellGap: 2,
     cellSize: 26,
@@ -88,13 +91,14 @@ export function usePieceSelection({
     availablePieces.find((p) => p.uid === selectedId) ?? null;
 
   const clearSelection = useCallback(() => {
+    cancelCursor();
     dragRef.current = null;
     setSelectedId(null);
     setCursorPiece(null);
     setAnchorCell(null);
     setHoverCell(null);
-    setCursorPoint(null);
-  }, []);
+    setCursorVisible(false);
+  }, [cancelCursor]);
 
   useEffect(() => {
     if (augmentChoiceOpen || !isPlaying) clearSelection();
@@ -131,7 +135,7 @@ export function usePieceSelection({
       dragRef.current = null;
       setCursorPiece(null);
       setAnchorCell(null);
-      setCursorPoint(null);
+      setCursorVisible(false);
       return undefined;
     }
 
@@ -144,6 +148,11 @@ export function usePieceSelection({
         left: rect.left,
         top: rect.top,
       });
+    }
+
+    function previewAt(point: PointerPoint) {
+      const cell = cellAt(point);
+      setHoverCell(previous => previous?.row === cell?.row && previous?.col === cell?.col ? previous : cell);
     }
 
     function handlePointerMove(event: PointerEvent) {
@@ -160,16 +169,17 @@ export function usePieceSelection({
         ? getDragPreviewPoint(point, drag.pointerType)
         : point;
       setCursorPiece(selectedPiece);
-      setCursorPoint(previewPoint);
-      setHoverCell(cellAt(previewPoint));
+      setCursorVisible(true);
+      moveCursor(previewPoint, previewAt);
     }
 
     function handlePointerUp(event: PointerEvent) {
       const drag = dragRef.current;
       if (!drag || event.pointerId !== drag.pointerId) return;
       dragRef.current = null;
+      cancelCursor();
       if (drag.pointerType === "touch") {
-        setCursorPoint(null);
+        setCursorVisible(false);
         setHoverCell(null);
       }
       if (!drag.moved || !anchorCell) return;
@@ -214,6 +224,7 @@ export function usePieceSelection({
     window.addEventListener("pointercancel", handlePointerCancel);
     window.addEventListener("blur", clearSelection);
     return () => {
+      cancelCursor();
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("pointerup", handlePointerUp);
@@ -229,6 +240,8 @@ export function usePieceSelection({
     isPlaying,
     clearSelection,
     clearSelectionOnDrop,
+    moveCursor,
+    cancelCursor,
   ]);
 
   const placementCell = useMemo<PlacementPosition | null>(() => {
@@ -301,7 +314,9 @@ export function usePieceSelection({
       setAnchorCell(nextAnchorCell);
       setHoverCell(null);
       const point = { x: event.clientX, y: event.clientY };
-      setCursorPoint(event.pointerType === "touch" ? null : point);
+      cancelCursor();
+      setCursorVisible(event.pointerType !== "touch");
+      if (event.pointerType !== "touch") moveCursor(point);
       dragRef.current = {
         pointerId: event.pointerId,
         start: point,
@@ -310,7 +325,7 @@ export function usePieceSelection({
       };
       event.currentTarget.setPointerCapture(event.pointerId);
     },
-    [augmentChoiceOpen, isPlaying, selectedId, clearSelection],
+    [augmentChoiceOpen, isPlaying, selectedId, clearSelection, moveCursor, cancelCursor],
   );
 
   const handlePieceActivate = useCallback(
@@ -332,7 +347,8 @@ export function usePieceSelection({
     closestPlacementCell,
     cursorAnchorOffset,
     cursorPiece,
-    cursorPoint,
+    cursorRef,
+    cursorVisible,
     handlePieceSelect,
     handlePieceActivate,
     hoverCell,

@@ -1,8 +1,12 @@
-import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useDragPosition } from "../hooks/useDragPosition";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Check, Layers, Shuffle, Sparkles } from "lucide-react";
 import { BackButton } from "../components/MenuControls";
+import DeckClearEffect from "../components/DeckClearEffect";
 import { PieceShape } from "../components/piece";
-import { useGameTheme } from "../components/theme";
+import { CatPawDefinition, useGameTheme } from "../components/theme";
+import { getClearEffectDurationMs } from "../features/themes";
+import { CLEAR_HIGHLIGHT_MS } from "../constants/config";
 import { attach, boundsOf, packDeck, type PlacedPiece, type Point } from "../features/deckLayout";
 import type { GameSessionResult } from "../hooks/useGameSession";
 import { PIECES, PIECE_COLORS } from "../mocks/gameData";
@@ -11,11 +15,10 @@ import type { PieceInstance } from "../types";
 import { blockName, createPieceInstance, pieceBounds } from "../utils/pieceUtils";
 import "../styles/DeckScreen.css";
 
-interface Drag extends Point {
+interface Drag {
   piece: PieceInstance;
   pointerId: number;
   start: Point;
-  moving: boolean;
 }
 
 function fit(layout: PlacedPiece[], width: number, height: number, anchor: Point) {
@@ -32,7 +35,7 @@ function fit(layout: PlacedPiece[], width: number, height: number, anchor: Point
   };
 }
 
-const middle = { x: 0.35, y: 0.5 };
+const middle = { x: 0.5, y: 0.5 };
 
 export default function DeckScreen({
   availableBaseIds, baseLoadout, loadoutIds, stash, maxBase, maxSpecial,
@@ -41,11 +44,19 @@ export default function DeckScreen({
   const theme = useGameTheme();
   const dragged = useRef(false);
   const space = useRef<HTMLDivElement>(null);
+  const library = useRef<HTMLElement>(null);
+  const arrival = useRef<{ id: string; point: Point } | null>(null);
+  const blockElements = useRef(new Map<string, HTMLButtonElement>());
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [swap, setSwap] = useState<PieceInstance | null>(null);
   const [specialTab, setSpecialTab] = useState(false);
-  const [drag, setDrag] = useState<Drag | null>(null);
-  const [anchor, setAnchor] = useState(middle);
+  const drag = useRef<Drag | null>(null);
+  const [movingPiece, setMovingPiece] = useState<PieceInstance | null>(null);
+  const [replacingId, setReplacingId] = useState<string | null>(null);
+  const cursor = useDragPosition(true);
+  const [clearingId, setClearingId] = useState<string | null>(null);
+  const clearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pawId = useId();
   const [placed, setPlaced] = useState<PlacedPiece[]>([]);
   const catalog = useMemo(() => {
     const basic = PIECES.filter(piece => availableBaseIds.includes(piece.id));
@@ -62,7 +73,7 @@ export default function DeckScreen({
     }
     return packDeck(selected);
   }, [selected, placed]);
-  const view = fit(layout, size.width, size.height, anchor);
+  const view = fit(layout, size.width, size.height, middle);
   const basicCount = selected.filter(piece => !piece.special).length;
   const specialCount = selected.length - basicCount;
   const full = specialTab ? specialCount >= maxSpecial : basicCount >= maxBase;
@@ -70,21 +81,63 @@ export default function DeckScreen({
 
   useLayoutEffect(() => {
     const element = space.current!;
-    const observer = new ResizeObserver(([entry]) => setSize(entry.contentRect));
+    const updateSize = () => {
+      const area = element.getBoundingClientRect();
+      const panel = library.current?.getBoundingClientRect();
+      setSize({ width: Math.max(0, (panel?.left ?? area.right) - area.left), height: area.height });
+    };
+    const observer = new ResizeObserver(updateSize);
     observer.observe(element);
+    if (library.current) observer.observe(library.current);
+    updateSize();
     return () => observer.disconnect();
   }, []);
+
+  useEffect(() => () => {
+    if (clearTimer.current) clearTimeout(clearTimer.current);
+  }, []);
+
+  useLayoutEffect(() => {
+    const pending = arrival.current;
+    if (!pending) return;
+    const element = blockElements.current.get(pending.id);
+    const container = space.current;
+    if (!element || !container) return;
+    arrival.current = null;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const bounds = element.getBoundingClientRect();
+    const area = container.getBoundingClientRect();
+    const dx = area.left + pending.point.x - (bounds.left + bounds.width / 2);
+    const dy = area.top + pending.point.y - (bounds.top + bounds.height / 2);
+    const animation = element.animate(
+      [{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }],
+      { duration: 650, easing: "cubic-bezier(0.25, 0.1, 0.25, 1)" },
+    );
+    return () => animation.cancel();
+  }, [placed]);
 
   function remove(piece: PieceInstance) {
     if (piece.special) onRemoveSpecial(piece.id);
     else onRemoveBase(piece.id);
     setPlaced([]);
-    setAnchor(middle);
   }
 
-  const repacked = useMemo(() => new Map<string, PlacedPiece[]>(), [layout]);
+  function removeWithEffect(piece: PieceInstance) {
+    if (clearTimer.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      remove(piece);
+      return;
+    }
+    setClearingId(piece.id);
+    const duration = Math.max(CLEAR_HIGHLIGHT_MS, getClearEffectDurationMs(theme.effects, piece.cells.length, 1));
+    clearTimer.current = setTimeout(() => {
+      remove(piece);
+      setClearingId(null);
+      clearTimer.current = null;
+    }, duration);
+  }
 
-  function plan(piece: PieceInstance, point?: Point) {
+  function findReplacement(piece: PieceInstance, point?: Point) {
     const target = point && {
       x: (point.x - view.x) / view.step,
       y: (point.y - view.y) / view.step,
@@ -106,32 +159,27 @@ export default function DeckScreen({
         }
       }
     }
+    return { existing, replaced };
+  }
+
+  function commit(piece: PieceInstance, point?: Point) {
+    const { existing, replaced } = findReplacement(piece, point);
     let remaining = layout;
     if (replaced) {
-      const id = replaced.piece.id;
-      remaining = repacked.get(id) ?? packDeck(layout.filter(item => item !== replaced).map(item => item.piece));
-      repacked.set(id, remaining);
+      remaining = packDeck(layout.filter(item => item !== replaced).map(item => item.piece));
     }
-    const base = fit(remaining, size.width, size.height, anchor);
+    const base = fit(remaining, size.width, size.height, middle);
     const aim = point && {
       x: (point.x - base.x) / base.step,
       y: (point.y - base.y) / base.step,
     };
     const next = [...remaining, attach(remaining, piece, aim)];
-    const origin = !remaining.length && point
-      ? { x: point.x / size.width, y: point.y / size.height }
-      : anchor;
-    return { next, origin, replaced, existing };
-  }
-
-  function commit(piece: PieceInstance, point?: Point) {
-    const { next, origin, replaced, existing } = plan(piece, point);
+    arrival.current = point ? { id: piece.id, point } : null;
     if (!existing) {
       if (replaced) remove(replaced.piece);
       if (piece.special) onAddSpecial(piece.id);
       else onAddBase(piece.id);
     }
-    setAnchor(origin);
     setPlaced(next);
   }
 
@@ -142,41 +190,56 @@ export default function DeckScreen({
   }
 
   function begin(event: PointerEvent<HTMLButtonElement>, piece: PieceInstance) {
-    if (event.button !== 0 || drag) return;
+    if (event.button !== 0 || drag.current || clearTimer.current) return;
     setSwap(null);
     dragged.current = false;
     event.currentTarget.setPointerCapture(event.pointerId);
     const start = { x: event.clientX, y: event.clientY };
-    setDrag({ ...start, start, piece, pointerId: event.pointerId, moving: false });
+    drag.current = { start, piece, pointerId: event.pointerId };
+  }
+
+  function cancelDrag() {
+    cursor.cancel();
+    drag.current = null;
+    setMovingPiece(null);
+    setReplacingId(null);
+  }
+
+  function previewReplacement({ x, y }: Point) {
+    const current = drag.current;
+    if (!current || !full || selected.includes(current.piece)) return;
+    const point = localPoint(x, y);
+    setReplacingId(point ? findReplacement(current.piece, point).replaced?.piece.id ?? null : null);
   }
 
   function move(event: PointerEvent) {
-    if (!drag || event.pointerId !== drag.pointerId) return;
+    const current = drag.current;
+    if (!current || event.pointerId !== current.pointerId) return;
     const x = event.clientX, y = event.clientY;
-    if (!drag.moving && Math.hypot(x - drag.start.x, y - drag.start.y) < 5) return;
-    dragged.current = true;
-    setDrag({ ...drag, x, y, moving: true });
+    if (!dragged.current) {
+      if (Math.hypot(x - current.start.x, y - current.start.y) < 5) return;
+      dragged.current = true;
+      setMovingPiece(current.piece);
+    }
+    cursor.move({ x, y }, previewReplacement);
   }
 
   function end(event: PointerEvent) {
-    if (!drag || event.pointerId !== drag.pointerId) return;
-    setDrag(null);
-    if (!drag.moving) return;
+    const current = drag.current;
+    if (!current || event.pointerId !== current.pointerId) return;
+    cancelDrag();
+    if (!dragged.current) return;
     const point = localPoint(event.clientX, event.clientY);
-    if (point) commit(drag.piece, point);
+    if (point) commit(current.piece, point);
   }
 
-  const point = drag?.moving && localPoint(drag.x, drag.y);
-  const preview = point && drag ? plan(drag.piece, point) : null;
-  const shown = preview?.next ?? layout;
-  const frame = preview ? fit(shown, size.width, size.height, preview.origin) : view;
-  const incoming = preview && preview.next[preview.next.length - 1];
-  const replacing = preview && !preview.existing && preview.replaced;
+  const shown = layout;
+  const frame = view;
 
   return (
     <main className="deck-screen menu-scene" data-game-theme={theme.id}
-      onPointerMove={move} onPointerUp={end} onPointerCancel={() => setDrag(null)}
-      onKeyDown={event => { if (event.key === "Escape") { setDrag(null); setSwap(null); } }}>
+      onPointerMove={move} onPointerUp={end} onPointerCancel={cancelDrag}
+      onKeyDown={event => { if (event.key === "Escape") { cancelDrag(); setSwap(null); } }}>
       <header className="builder-header">
         <BackButton onClick={onCloseDeck} />
         <h1 className="menu-title">덱 구성</h1>
@@ -190,28 +253,46 @@ export default function DeckScreen({
             <h2>내 덱</h2>
             <span>기본 <b>{basicCount}/{maxBase}</b></span>
             <span>특수 <b>{specialCount}/{maxSpecial}</b></span>
-            <button className="menu-button" onClick={() => {
+            <button className="menu-button" disabled={!!clearingId} onClick={() => {
               setSwap(null);
               setPlaced([]);
-              setAnchor(middle);
               onRandomizeDeck();
             }}><Shuffle size={16} /> 랜덤 덱 구성</button>
           </div>
           <div className="builder-space" ref={space}>
+            {theme.tileStyle === "cat" && <CatPawDefinition id={pawId} />}
             {shown.map(({ piece, x, y }) => (
               <button key={piece.id} className="placed-block"
+                data-clearing={clearingId === piece.id || undefined}
+                ref={(element) => {
+                  if (element) blockElements.current.set(piece.id, element);
+                  else blockElements.current.delete(piece.id);
+                }}
                 aria-label={blockName(piece) + (swap ? " 교체" : " 덱에서 빼기")}
-                data-preview={incoming?.piece.id === piece.id || undefined}
                 style={{ left: frame.x + x * frame.step, top: frame.y + y * frame.step }}
                 onClick={() => {
-                  if (!swap) return remove(piece);
+                  if (clearTimer.current) return;
+                  if (!swap) return removeWithEffect(piece);
                   if (Boolean(swap.special) !== Boolean(piece.special)) return;
                   const [row, col] = piece.cells[0];
                   commit(swap, { x: view.x + (x + col + 0.5) * view.step, y: view.y + (y + row + 0.5) * view.step });
                   setSwap(null);
                 }}>
                 <PieceShape piece={piece} cellSize={frame.step - 2} cellGap={2} />
-                {!drag?.moving && (
+                {clearingId === piece.id && <DeckClearEffect piece={piece} />}
+                {theme.tileStyle === "cat" && (
+                  <span className="deck-cat-preview" aria-hidden="true" style={{
+                    gridTemplateColumns: `repeat(${pieceBounds(piece).cols}, 1fr)`,
+                    gridTemplateRows: `repeat(${pieceBounds(piece).rows}, 1fr)`,
+                  }}>
+                    {piece.cells.map(([row, col]) => (
+                      <svg className="cat-clear-preview-paw" key={`${row}-${col}`} viewBox="0 0 100 100" style={{ gridRow: row + 1, gridColumn: col + 1 }}>
+                        <use href={`#${pawId}`} />
+                      </svg>
+                    ))}
+                  </span>
+                )}
+                {!movingPiece && (
                   <span
                     className="placed-block-info"
                     data-below={frame.y + y * frame.step < 100 || undefined}
@@ -225,7 +306,7 @@ export default function DeckScreen({
             ))}
           </div>
         </section>
-        <section className="builder-library">
+        <section className="builder-library" ref={library}>
           <h2>보유 블록</h2>
           <div className="builder-tabs">
             <button aria-pressed={!specialTab} onClick={() => { setSwap(null); setSpecialTab(false); }}><Layers size={16}/> 기본</button>
@@ -238,10 +319,11 @@ export default function DeckScreen({
               const { rows, cols } = pieceBounds(piece);
               return (
                 <button key={piece.id} aria-pressed={active || swap === piece}
-                  data-replaced={!!replacing && replacing.piece.id === piece.id || undefined}
+                  data-replaced={replacingId === piece.id || undefined}
                   aria-label={blockName(piece) + (active ? " 덱에서 빼기" : " 덱에 넣기")}
                   onPointerDown={event => begin(event, piece)}
-                  onLostPointerCapture={() => setDrag(null)}
+                  onLostPointerCapture={cancelDrag}
+                  disabled={!!clearingId}
                   onClick={event => {
                     if (event.detail && dragged.current) return;
                     if (active) remove(piece);
@@ -257,9 +339,9 @@ export default function DeckScreen({
           </div>
         </section>
       </div>
-      {drag?.moving && <div className="builder-drag" aria-hidden="true"
-        style={{ left: drag.x, top: drag.y, opacity: point ? 0.55 : 1 }}>
-        <PieceShape piece={drag.piece} cellSize={view.step - 2} cellGap={2} />
+      {movingPiece && <div className="builder-drag" aria-hidden="true"
+        ref={cursor.bind}>
+        <PieceShape piece={movingPiece} cellSize={view.step - 2} cellGap={2} />
       </div>}
     </main>
   );

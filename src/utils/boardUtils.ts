@@ -203,6 +203,7 @@ export function pickAdjacentLines(
   clearedRows: number[],
   clearedCols: number[],
   count: number,
+  random = Math.random,
 ): { rows: number[]; cols: number[] } {
   if (count <= 0) return { rows: [], cols: [] };
 
@@ -240,7 +241,7 @@ export function pickAdjacentLines(
     });
   });
 
-  const chosen = shuffleInPlace(candidates).slice(0, count);
+  const chosen = shuffleInPlace(candidates, random).slice(0, count);
   return {
     rows: chosen
       .filter((line) => line.type === "row")
@@ -255,6 +256,7 @@ export function pickAdjacentLines(
 export function applySpreadClear(
   result: ClearedResult,
   extraLineCount: number,
+  random = Math.random,
 ): ClearedResult {
   if (
     extraLineCount <= 0 ||
@@ -267,6 +269,7 @@ export function applySpreadClear(
     result.clearedRows,
     result.clearedCols,
     extraLineCount,
+    random,
   );
   if (!rows.length && !cols.length) return result;
 

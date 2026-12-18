@@ -81,6 +81,7 @@ const BoardCell = memo(function BoardCell({
   const specialLabel = special ? SPECIAL_LABELS[special] : undefined;
   const filledColor = cell ?? previewColor;
   const isPlaced = placedId !== undefined;
+  const jellyLanding = theme.tileStyle === "jelly" && isPlaced && !isClearing;
 
   return (
     <button
@@ -89,6 +90,7 @@ const BoardCell = memo(function BoardCell({
       className={`board-cell ${filledColor ? colorClass[filledColor] : ""} ${isPreview ? "preview" : ""} ${isPreviewClearing ? "preview-clearing" : ""} ${isClearing ? "clearing" : ""} ${special ? "special" : ""}`}
       data-cell-key={`${row}-${col}`}
       data-filled={Boolean(filledColor)}
+      data-jelly-placed={jellyLanding || undefined}
       data-special={special}
       style={getThemeTileStyle(theme, renderedColor)}
       onClick={() => handlers.current.onCellClick(row, col)}
@@ -116,10 +118,10 @@ const BoardCell = memo(function BoardCell({
       {theme.tileStyle === "jelly" && filledColor && (
         <span
           key={placedId ?? "rest"}
-          className={`jelly-tile-face ${isPlaced ? "jelly-tile-reveal" : ""}`}
+          className={`jelly-tile-face ${jellyLanding ? "jelly-tile-land" : ""}`}
           data-special={special}
           style={
-            isPlaced
+            jellyLanding
               ? { animationDuration: `${JELLY_LANDING_MS}ms` }
               : undefined
           }
