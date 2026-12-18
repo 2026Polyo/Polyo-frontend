@@ -51,12 +51,24 @@ export function getMyBestScores() {
   return requestWithToken<BestScores>("/api/v1/scores/me", { method: "GET" });
 }
 
+// Mobile browsers on an HTTP LAN can use getRandomValues but not randomUUID.
+export function completionId(): string {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  return Array.from(bytes, (byte, index) =>
+    ([4, 6, 8, 10].includes(index) ? "-" : "") + byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
 export async function saveGameScore(
   gameMode: SavedScore["gameMode"],
   score: number,
+  completionId?: string,
 ): Promise<SavedScore> {
   return requestWithToken<SavedScore>("/api/v1/scores", {
     method: "POST",
-    body: JSON.stringify({ gameMode, score }),
+    body: JSON.stringify({ gameMode, score, completionId }),
   });
 }

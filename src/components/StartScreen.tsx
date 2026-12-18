@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { ChristmasLights, GiftBadge } from "./ChristmasEvent";
 import MenuBlock from "./MenuBlock";
 import { Copy, LogOut, ShoppingCart, Trophy, UserRound } from "lucide-react";
 import type { GameMode } from "../types";
@@ -48,6 +49,7 @@ interface StartScreenProps {
   onCloseStartFlow: () => void;
   onStartFresh: () => void;
   themeId: GameThemeId;
+  giftReady?: boolean;
   onOpenShop: () => void;
   onOpenPractice: () => void;
   best: number;
@@ -69,6 +71,7 @@ function StartScreen({
   onCloseStartFlow,
   onStartFresh,
   themeId,
+  giftReady,
   onOpenShop,
   onOpenPractice,
   onContinue,
@@ -156,6 +159,7 @@ function StartScreen({
         aria-labelledby="start-title"
         inert={openingPractice}
       >
+        {themeId === "theme_christmas" && <ChristmasLights />}
         <div className="start-decoration" aria-hidden="true">
           {["yellow", "purple", "green", "pink", "cyan"].map((color) => (
             <MenuBlock color={color} key={color} />
@@ -238,7 +242,8 @@ function StartScreen({
             <Trophy aria-hidden="true" />
             랭킹
           </button>
-          <button className="start-control" onClick={onOpenShop} type="button">
+          <button className="start-control" style={{ position: "relative" }} onClick={onOpenShop} type="button">
+            {giftReady && <GiftBadge />}
             <ShoppingCart aria-hidden="true" />
             상점
           </button>

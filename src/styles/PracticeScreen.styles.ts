@@ -37,10 +37,6 @@ export const PracticeStage = styled.section`
     min-width: 0;
   }
 
-  .placement-hint {
-    color: var(--text-muted);
-  }
-
   .practice-controls {
     display: flex;
     align-items: center;

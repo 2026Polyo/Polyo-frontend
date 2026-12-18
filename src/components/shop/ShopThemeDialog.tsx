@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { CloseButton } from "../MenuControls";
 import { Coins } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
-import type { ShopTheme } from "../../features/shop";
+import { DEFAULT_THEME_ID, type ShopTheme } from "../../features/shop";
 import { getThemePresentation } from "../../features/themePresentation";
 import ErrorMessage from "../ErrorMessage";
 import {
@@ -15,6 +15,7 @@ import type { ShopAccountState } from "../../hooks/shop";
 interface ShopThemeDialogProps {
   theme: ShopTheme | null;
   wallet: ShopAccountState;
+  onPurchased: (id: string) => void;
   onClose: () => void;
   onDevPreview?: (themeId: GameThemeId) => void;
 }
@@ -22,15 +23,16 @@ interface ShopThemeDialogProps {
 export default function ShopThemeDialog({
   theme,
   wallet,
+  onPurchased,
   onClose,
   onDevPreview,
 }: ShopThemeDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const backquoteHeld = useRef(false);
   const description = theme && getThemePresentation(theme.themeId).description;
-  const owned =
-    !!theme && wallet.account?.ownedThemeIds.includes(theme.themeId);
+  const classic = theme?.themeId === DEFAULT_THEME_ID;
   const equipped = !!theme && wallet.account?.equippedThemeId === theme.themeId;
+  const owned = classic || equipped || (!!theme && wallet.account?.ownedThemeIds.includes(theme.themeId));
   const insufficient =
     !!theme && !!wallet.account && wallet.account.coin < theme.price;
 
@@ -103,39 +105,45 @@ export default function ShopThemeDialog({
       className="shop-dialog"
       aria-labelledby="shop-detail-title"
       onClose={onClose}
-      onClick={closeOnBackdrop}
+      onCancel={(event) => { if (wallet.pending) event.preventDefault(); }}
+      onClick={wallet.pending ? undefined : closeOnBackdrop}
       onKeyDown={
         import.meta.env.DEV && onDevPreview ? handleDevPreviewKey : undefined
       }
     >
       {theme && (
         <>
-          <CloseButton className="shop-dialog-close" aria-label="상세 닫기" onClick={closeDialog} />
+          <CloseButton className="shop-dialog-close" aria-label="상세 닫기" disabled={wallet.pending} onClick={closeDialog} />
           <ThemePreview themeId={theme.themeId} />
           <div className="shop-detail-body">
             <h2 id="shop-detail-title">{theme.name}</h2>
             {description && <p>{description}</p>}
-            <strong className="shop-detail-price">
+            {!classic && theme.themeId !== "theme_christmas" && <strong className="shop-detail-price">
               <Coins size={21} /> {theme.price.toLocaleString("ko-KR")} 코인
-            </strong>
+            </strong>}
             {owned ? (
               <button
                 className="shop-purchase"
                 type="button"
-                disabled={wallet.pending}
+                disabled={wallet.pending || !wallet.account || (classic && equipped)}
                 aria-pressed={equipped}
                 onClick={() =>
-                  void wallet.equip(equipped ? "theme_classic" : theme.themeId)
+                  void wallet.equip(equipped ? DEFAULT_THEME_ID : theme.themeId)
                 }
               >
-                {equipped ? "장착 취소" : "보유 테마 장착"}
+                {classic && equipped ? "장착 완료" : equipped ? "장착 취소" : "보유 테마 장착"}
               </button>
             ) : (
               <button
                 className="shop-purchase"
                 type="button"
                 disabled={wallet.pending || !wallet.account || insufficient}
-                onClick={() => void wallet.purchase(theme.themeId)}
+                onClick={async () => {
+                  if (await wallet.purchase(theme.themeId)) {
+                    onPurchased(theme.themeId);
+                    closeDialog();
+                  }
+                }}
               >
                 {wallet.pending
                   ? "확인 중…"

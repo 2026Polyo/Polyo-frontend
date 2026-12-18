@@ -22,6 +22,7 @@ export interface HomeRouterProps {
   onUserChange: (user: AuthUser) => void;
   onOpenMultiplayer: () => void;
   onOpenRanking: () => void;
+  giftReady?: boolean;
   onOpenShop: () => void;
   onOpenPractice: () => void;
   onLogout: () => void;
@@ -41,6 +42,7 @@ export default function HomeRouter({
   onUserChange,
   onOpenMultiplayer,
   onOpenRanking,
+  giftReady,
   onOpenShop,
   onOpenPractice,
   onLogout,
@@ -68,6 +70,7 @@ export default function HomeRouter({
         onMultiplayer={onOpenMultiplayer}
         onOpenRanking={onOpenRanking}
         onOpenProfile={() => onSetProfileOpen(true)}
+        giftReady={giftReady}
         onOpenShop={onOpenShop}
         onOpenPractice={onOpenPractice}
         onLogout={onLogout}

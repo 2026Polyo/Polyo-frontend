@@ -181,7 +181,6 @@ export default function PracticeScreen({
   const pieces = useMemo(() => BLOCKS.map(piece => createPieceInstance(piece)), []);
   const [clearing, setClearing] = useState(NO_CELLS);
   const [effect, setEffect] = useState<PracticeEffect | null>(null);
-  const [notice, setNotice] = useState("");
   const [audioReady, setAudioReady] = useState(false);
   const [themePickerOpen, setThemePickerOpen] = useState(false);
   const clearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -249,13 +248,11 @@ export default function PracticeScreen({
     setBoard(cloneBoard(EMPTY_BOARD));
     setClearing(NO_CELLS);
     setEffect(null);
-    setNotice("");
   }
 
   function place(piece: PieceInstance, row: number, col: number) {
     if (clearTimer.current !== null) return;
     if (!canPlace(board, piece, row, col)) {
-      setNotice("이 칸에는 블록을 놓을 수 없어요.");
       return;
     }
     audio.resume();
@@ -274,7 +271,6 @@ export default function PracticeScreen({
       ),
       lines: result.cleared,
     });
-    setNotice("");
     selection.clearSelection();
     if (!cells.size) {
       setBoard(result.board);
@@ -300,7 +296,6 @@ export default function PracticeScreen({
       !closest ||
       getPlacementDistanceSquared(target, closest) > MAX_SNAP_DISTANCE ** 2
     ) {
-      setNotice("이 칸에는 블록을 놓을 수 없어요.");
       return;
     }
     place(selectedPiece, closest.row, closest.col);
@@ -348,12 +343,6 @@ export default function PracticeScreen({
                 previewCells={selection.previewCells}
                 previewClearingCells={selection.previewClearingCells}
               />
-              <p className="placement-hint" role="status">
-                {notice ||
-                  (selection.invalidPreview
-                    ? "이곳에는 블록을 놓을 수 없어요."
-                    : "목록의 블록을 보드로 드래그하세요.")}
-              </p>
               <div className="practice-actions">
                 <button
                   className="menu-button"
@@ -378,7 +367,6 @@ export default function PracticeScreen({
             onSelect={(nextThemeId) => {
               selection.clearSelection();
               setEffect(null);
-              setNotice("");
               setThemeId(nextThemeId);
             }}
             onClose={() => setThemePickerOpen(false)}
