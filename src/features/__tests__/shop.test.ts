@@ -3,6 +3,15 @@ import { displayThemes, getPreviewThemes } from "../shop";
 import { getThemePresentation } from "../themePresentation";
 
 describe("ERD 기반 상점 테마 어댑터", () => {
+  it("keeps the Christmas gift private until granted and never duplicates it", async () => {
+    const { data } = await getPreviewThemes(1, "name,asc");
+    const gift = { themeId: "theme_christmas", name: "크리스마스", price: 0 };
+    const page = { ...data, items: [...data.items, gift] };
+    expect(displayThemes(page, "name,asc")).not.toContainEqual(gift);
+    for (const sort of ["name,asc", "price,asc", "price,desc"]) {
+      expect(displayThemes(page, sort, true).filter(item => item.themeId === gift.themeId)).toEqual([gift]);
+    }
+  });
   it("includes the free default theme exactly once and respects the selected sort", async () => {
     const { data } = await getPreviewThemes(1, "name,asc");
     const items = displayThemes(data, "name,asc");

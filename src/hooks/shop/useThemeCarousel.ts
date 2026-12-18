@@ -15,8 +15,8 @@ function withDetents(position: number) {
   return position - 0.1 * Math.sin(2 * Math.PI * position);
 }
 
-export function useThemeCarousel(count: number) {
-  const [position, setPosition] = useState(0);
+export function useThemeCarousel(count: number, initial = 0) {
+  const [position, setPosition] = useState(initial);
   const drag = useRef<Drag | null>(null);
   const frame = useRef(0);
   const suppressClick = useRef(false);

@@ -92,6 +92,23 @@ export const Padlock = styled.svg`
   path:first-of-type { transform-origin: 17px 34px; }
 `;
 
+export const EventBadge = styled.span`
+  position: absolute;
+  top: -7px;
+  left: -5px;
+  padding: 5px 10px;
+  border: 2px solid #ffe293;
+  border-radius: 12px 12px 12px 3px;
+  background: linear-gradient(#e23b46, #ac1934);
+  color: #fff9e6;
+  box-shadow: 0 2px 0 #88132b, 0 4px 7px #31101c38;
+  font-size: clamp(11px, 2cqw, 14px);
+  line-height: 1.2;
+  font-weight: 900;
+  white-space: nowrap;
+  pointer-events: none;
+`;
+
 export const Slide = styled.button`
   position: relative;
   width: var(--tile);

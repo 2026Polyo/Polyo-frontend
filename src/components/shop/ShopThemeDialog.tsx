@@ -118,7 +118,7 @@ export default function ShopThemeDialog({
           <div className="shop-detail-body">
             <h2 id="shop-detail-title">{theme.name}</h2>
             {description && <p>{description}</p>}
-            {!classic && <strong className="shop-detail-price">
+            {!classic && theme.themeId !== "theme_christmas" && <strong className="shop-detail-price">
               <Coins size={21} /> {theme.price.toLocaleString("ko-KR")} 코인
             </strong>}
             {owned ? (

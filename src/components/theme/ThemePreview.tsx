@@ -31,7 +31,7 @@ export default function ThemePreview({ themeId }: { themeId: string }) {
 
   return (
     <div
-      className={`shop-preview ${glow ? "shop-preview-neon" : ""} ${jelly ? "shop-preview-jelly" : ""} ${minecraft ? "shop-preview-minecraft" : ""} ${cat ? "shop-preview-cat" : ""}`}
+      className={`shop-preview ${themeId === "theme_christmas" ? "shop-preview-christmas" : ""} ${glow ? "shop-preview-neon" : ""} ${jelly ? "shop-preview-jelly" : ""} ${minecraft ? "shop-preview-minecraft" : ""} ${cat ? "shop-preview-cat" : ""}`}
       aria-hidden="true"
     >
       <div className="shop-preview-board">

@@ -9,6 +9,10 @@ export interface ThemePresentation {
 }
 
 const THEME_PRESENTATIONS: Record<string, ThemePresentation> = {
+  theme_christmas: {
+    description: "반짝이는 트리와 눈 덮인 블록으로 나만의 겨울을 꾸며 보세요.",
+    colors: ["#ed4053", "#40be86", "#ffcb53", "#dedbff", "#74d5ec"],
+  },
   theme_classic: {
     description: "익숙한 다섯 가지 색으로 돌아오는 가장 선명한 즐거움.",
     colors: ["#15caed", "#a8da27", "#ffbe24", "#a450ed", "#ff597c"],

@@ -7,6 +7,7 @@ import type { ThemeSynthPreset } from "./themeSoundSynthesis";
 import type { FileSoundCue, FilesSoundCue } from "../audio/types";
 
 export type GameThemeId =
+  | "theme_christmas"
   | "theme_classic"
   | "theme_neon"
   | "theme_jelly"
@@ -52,6 +53,17 @@ export const CLASSIC_THEME: GameTheme = {
   soundMode: "legacy",
   sounds: { placement: null, clear: null },
   background: null,
+};
+
+export const CHRISTMAS_THEME: GameTheme = {
+  ...CLASSIC_THEME,
+  id: "theme_christmas",
+  name: "크리스마스",
+  palette: {
+    cyan: "#74d5ec", lime: "#40be86", amber: "#ffcb53", rose: "#ed4053",
+    violet: "#dedbff", blue: "#4a9bea", teal: "#18a389", orange: "#ff8844",
+    pink: "#ff899d", green: "#20945e", indigo: "#657bc4",
+  },
 };
 
 export const NEON_THEME: GameTheme = {
@@ -174,6 +186,7 @@ export const CAT_THEME: GameTheme = {
 
 /** 서버 ID와 외형 정의를 연결하는 접점. 미지원 ID는 기본 테마로 표시한다. */
 export function getGameTheme(themeId?: string): GameTheme {
+  if (themeId === CHRISTMAS_THEME.id) return CHRISTMAS_THEME;
   if (themeId === NEON_THEME.id) return NEON_THEME;
   if (themeId === JELLY_THEME.id) return JELLY_THEME;
   if (themeId === MINECRAFT_THEME.id) return MINECRAFT_THEME;
@@ -191,7 +204,7 @@ export function getThemeTileStyle(
   theme: GameTheme,
   color?: string | null,
 ): CSSProperties | undefined {
-  if (theme.tileStyle === "classic" || !color) return undefined;
+  if (!color || (theme.tileStyle === "classic" && !theme.palette[color])) return undefined;
   return {
     "--theme-tile-color": getThemeTileColor(theme, color),
   } as CSSProperties;

@@ -1,3 +1,4 @@
+import { ChristmasGift } from "../components/ChristmasEvent";
 import { BackButton } from "../components/MenuControls";
 import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Coins } from "lucide-react";
@@ -48,13 +49,13 @@ function ShopCatalog({
       </div>
     );
   }
-  const themes = displayThemes(state.data, state.appliedSort);
+  const themes = displayThemes(state.data, state.appliedSort, wallet.account?.ownedThemeIds.includes("theme_christmas"));
   if (!themes.length) {
     return <p className="shop-status">아직 등록된 상품이 없어요.</p>;
   }
   return (
     <ShopThemeCard
-      key={`${state.data.page}:${state.appliedSort}`}
+      key={`${state.data.page}:${state.appliedSort}:${themes.length}`}
       unlocked={unlocked}
       themes={themes}
       wallet={wallet}
@@ -95,6 +96,7 @@ export default function ShopScreen({
 
   return (
     <main className="shop-shell menu-scene" data-game-theme={themeId}>
+      <ChristmasGift wallet={wallet} onOpened={() => setUnlocked("theme_christmas")} />
       <div className="shop-stage">
         <header className="shop-header">
           <BackButton onClick={onGoHome} />

@@ -3,7 +3,7 @@ import { memo, useState, type CSSProperties, type MouseEvent } from "react";
 import { DEFAULT_THEME_ID, type ShopTheme } from "../../features/shop";
 import type { ShopAccountState } from "../../hooks/shop";
 import { ThemePreview } from "../theme";
-import { Carousel, Track, Slide, Padlock } from "../../styles/shop/Carousel.styles";
+import { Carousel, Track, Slide, Padlock, EventBadge } from "../../styles/shop/Carousel.styles";
 
 import { useThemeCarousel } from "../../hooks/shop/useThemeCarousel";
 
@@ -34,7 +34,7 @@ export default function ShopThemeCard({
   themes, unlocked, wallet, onOpenDetails,
 }: ShopThemeCardProps) {
   const count = themes.length;
-  const { center, position, move, handlers, suppressClick } = useThemeCarousel(count);
+  const { center, position, move, handlers, suppressClick } = useThemeCarousel(count, Math.max(0, themes.findIndex((item) => item.themeId === unlocked)));
   const [celebrated, setCelebrated] = useState<string | null>(null);
   const current = ((center % count) + count) % count;
   const theme = themes[current];
@@ -86,6 +86,9 @@ export default function ShopThemeCard({
               onClick={offset ? () => move(offset) : details}
             >
               <Preview themeId={item.themeId} />
+              {item.themeId === "theme_christmas" && (
+                <EventBadge>이벤트 한정 테마</EventBadge>
+              )}
               {(locked || reveal) && (
                 <Padlock
                   viewBox="0 0 64 72"
