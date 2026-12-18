@@ -21,12 +21,7 @@ export default memo(function PracticeBlockPalette({
   onPieceActivate,
 }: PracticeBlockPaletteProps) {
   return (
-    <aside className="practice-palette" aria-labelledby="practice-blocks-title">
-      <div className="practice-palette-heading">
-        <h2 id="practice-blocks-title">블록 목록</h2>
-        <span>{pieces.length}종</span>
-      </div>
-      <p>드래그하거나 선택 후 보드를 누르세요.</p>
+    <aside className="practice-palette" aria-label="블록 목록">
       <div className="practice-block-list tray" aria-label="연습용 블록 목록">
         {pieces.map((piece) => {
           const bounds = pieceBounds(piece);

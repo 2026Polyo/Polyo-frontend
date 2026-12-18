@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Trophy } from "lucide-react";
+import { Blocks, Candy, Cat, Check, Orbit, Pickaxe, Trophy } from "lucide-react";
 import { useReducedMotion } from "../hooks/useReducedMotion";
 import { Board } from "../components/game";
 import { PieceShape } from "../components/piece";
@@ -44,11 +44,11 @@ import {
 } from "../styles/PracticeScreen.styles";
 
 const THEMES = [
-  CLASSIC_THEME,
-  NEON_THEME,
-  JELLY_THEME,
-  MINECRAFT_THEME,
-  CAT_THEME,
+  { theme: CLASSIC_THEME, icon: Blocks, label: "기본" },
+  { theme: NEON_THEME, icon: Orbit, label: "네온" },
+  { theme: JELLY_THEME, icon: Candy, label: "젤리 팝" },
+  { theme: MINECRAFT_THEME, icon: Pickaxe, label: "마크" },
+  { theme: CAT_THEME, icon: Cat, label: "고양이" },
 ];
 const BLOCKS = PIECES.filter((piece) => !piece.special);
 const NO_CELLS = new Set<string>();
@@ -116,7 +116,6 @@ export default function PracticeScreen({
   const pieces = useMemo(() => BLOCKS.map(createPieceInstance), []);
   const [clearing, setClearing] = useState(NO_CELLS);
   const [effect, setEffect] = useState<PracticeEffect | null>(null);
-  const [notice, setNotice] = useState("");
   const [audioReady, setAudioReady] = useState(false);
   const clearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const feedbackId = useRef(0);
@@ -183,13 +182,11 @@ export default function PracticeScreen({
     setBoard(cloneBoard(EMPTY_BOARD));
     setClearing(NO_CELLS);
     setEffect(null);
-    setNotice("");
   }
 
   function place(piece: PieceInstance, row: number, col: number) {
     if (clearTimer.current !== null) return;
     if (!canPlace(board, piece, row, col)) {
-      setNotice("이 칸에는 블록을 놓을 수 없어요.");
       return;
     }
     audio.resume();
@@ -208,7 +205,6 @@ export default function PracticeScreen({
       ),
       lines: result.cleared,
     });
-    setNotice("");
     selection.clearSelection();
     if (!cells.size) {
       setBoard(result.board);
@@ -234,7 +230,6 @@ export default function PracticeScreen({
       !closest ||
       getPlacementDistanceSquared(target, closest) > MAX_SNAP_DISTANCE ** 2
     ) {
-      setNotice("이 칸에는 블록을 놓을 수 없어요.");
       return;
     }
     place(selectedPiece, closest.row, closest.col);
@@ -257,29 +252,29 @@ export default function PracticeScreen({
                 <BackButton onClick={onClose} />
                 <h1 className="menu-title" id="practice-title">숨겨진 연습실</h1>
               </PracticeHeader>
-              <div className="practice-controls">
-                <label>
-                  <span id="practice-theme-label">테마</span>
-                  <select
-                    aria-labelledby="practice-theme-label"
-                    value={themeId}
-                    onChange={(event) => {
+              <div className="practice-controls" role="group" aria-label="연습 테마">
+                {THEMES.map(({ theme, icon: Icon, label }) => (
+                  <button
+                    key={theme.id}
+                    type="button"
+                    data-theme={theme.id}
+                    title={theme.name}
+                    aria-label={theme.name}
+                    aria-pressed={theme.id === themeId}
+                    onClick={() => {
+                      if (theme.id === themeId) return;
                       selection.clearSelection();
                       setEffect(null);
-                      setNotice("");
-                      setThemeId(
-                        THEMES.find(({ id }) => id === event.target.value)
-                          ?.id ?? CLASSIC_THEME.id,
-                      );
+                      setThemeId(theme.id);
                     }}
                   >
-                    {THEMES.map(({ id, name }) => (
-                      <option key={id} value={id}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    <Icon aria-hidden="true" strokeWidth={2.5} />
+                    {label}
+                    {theme.id === themeId && (
+                      <Check className="theme-check" aria-hidden="true" strokeWidth={4} />
+                    )}
+                  </button>
+                ))}
               </div>
               <Board
                 board={board}
@@ -294,12 +289,6 @@ export default function PracticeScreen({
                 previewCells={selection.previewCells}
                 previewClearingCells={selection.previewClearingCells}
               />
-              <p className="placement-hint" role="status">
-                {notice ||
-                  (selection.invalidPreview
-                    ? "이곳에는 블록을 놓을 수 없어요."
-                    : "목록의 블록을 보드로 드래그하세요.")}
-              </p>
               <div className="practice-actions">
                 <button
                   className="menu-button"
