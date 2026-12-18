@@ -113,7 +113,7 @@ export default function PracticeScreen({
   const reducedMotion = useReducedMotion();
   const [showRoom, setShowRoom] = useState(reducedMotion);
   const [board, setBoard] = useState<BoardState>(() => cloneBoard(EMPTY_BOARD));
-  const pieces = useMemo(() => BLOCKS.map(createPieceInstance), []);
+  const pieces = useMemo(() => BLOCKS.map(piece => createPieceInstance(piece)), []);
   const [clearing, setClearing] = useState(NO_CELLS);
   const [effect, setEffect] = useState<PracticeEffect | null>(null);
   const [notice, setNotice] = useState("");

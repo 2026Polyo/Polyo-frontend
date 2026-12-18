@@ -182,9 +182,9 @@ export function getSpreadFillCellCount(augmentState: AugmentState): number {
 }
 
 // Roll the spread-fill effect for a placement; returns the number of cells to fill (0 = no effect).
-export function rollSpreadFill(augmentState: AugmentState): number {
+export function rollSpreadFill(augmentState: AugmentState, random = Math.random): number {
   if (getAugmentLevel(augmentState, "spread-fill") <= 0) return 0;
-  if (Math.random() >= getSpreadFillChance(augmentState)) return 0;
+  if (random() >= getSpreadFillChance(augmentState)) return 0;
   return getSpreadFillCellCount(augmentState);
 }
 
@@ -205,9 +205,9 @@ export function getSpreadClearCount(augmentState: AugmentState): number {
 }
 
 // Roll the spread-clear effect after a line clear; returns the number of extra lines (0 = no effect).
-export function rollSpreadClear(augmentState: AugmentState): number {
+export function rollSpreadClear(augmentState: AugmentState, random = Math.random): number {
   if (getAugmentLevel(augmentState, "spread-clear") <= 0) return 0;
-  if (Math.random() >= getSpreadClearChance(augmentState)) return 0;
+  if (random() >= getSpreadClearChance(augmentState)) return 0;
   return getSpreadClearCount(augmentState);
 }
 

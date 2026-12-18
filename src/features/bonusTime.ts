@@ -9,8 +9,8 @@ export function createBonusTimeState(): BonusTimeState {
   return { placements: 0, remainingMs: 0, regularTray: null };
 }
 
-export function createBonusTray(): Tray {
-  return [createPieceInstance(BONUS_PIECE), createPieceInstance(BONUS_PIECE), createPieceInstance(BONUS_PIECE)];
+export function createBonusTray(random?: () => number): Tray {
+  return [createPieceInstance(BONUS_PIECE, random), createPieceInstance(BONUS_PIECE, random), createPieceInstance(BONUS_PIECE, random)];
 }
 
 // Bonus placements do not charge the next bonus or extend the current one.

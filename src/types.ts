@@ -186,6 +186,7 @@ export interface AnchorOffset {
 
 export interface SavedGame {
   gameMode?: unknown;
+  rngState?: unknown;
   bonusTime?: unknown;
   specialPieceGroups?: unknown;
   augmentState?: Partial<AugmentState> & { levels?: Partial<AugmentLevels> };

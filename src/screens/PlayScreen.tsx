@@ -99,7 +99,8 @@ interface PlayScreenProps {
     rerollLevel: number;
     rerollModalSlot: number | null;
     specialChoices: PieceTemplate[] | null;
-    applyReroll: (tray: Tray) => void;
+    rngState: number;
+    applyReroll: (tray: Tray, rngState: number) => void;
     cancelReroll: () => void;
   };
   settings: {
@@ -325,6 +326,7 @@ function PlayScreenContent({
       </section>
       {!bonusActive && modals.augmentChoiceOpen && (
         <AugmentChoiceModal
+          rngState={modals.rngState}
           augmentState={augmentState}
           onChoose={modals.handleAugmentChoose}
           score={score}
@@ -350,6 +352,7 @@ function PlayScreenContent({
       )}
       {modals.rerollModalSlot !== null && (
         <RerollModal
+          rngState={modals.rngState}
           board={board.board}
           deckPieces={modals.rerollPieces}
           level={modals.rerollLevel}

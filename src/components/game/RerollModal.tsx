@@ -1,3 +1,4 @@
+import { createStream } from "../../features/normalEngine";
 import { useMemo, useState } from "react";
 import "../../styles/RerollModal.css";
 import { PieceShape } from "../piece";
@@ -15,7 +16,8 @@ interface RerollModalProps {
   board: Board;
   deckPieces: PieceTemplate[];
   level: number;
-  onApply: (tray: Tray) => void;
+  rngState: number;
+  onApply: (tray: Tray, rngState: number) => void;
   onCancel: () => void;
   tray: Tray;
 }
@@ -24,10 +26,12 @@ function RerollModal({
   board,
   deckPieces,
   level,
+  rngState,
   onApply,
   onCancel,
   tray,
 }: RerollModalProps) {
+  const [rng] = useState(() => createStream(rngState));
   const filledSlots = useMemo<number[]>(
     () =>
       tray.reduce<number[]>(
@@ -61,15 +65,15 @@ function RerollModal({
 
   function nextOptions(): PieceInstance[] {
     return mode === "deck"
-      ? deckPieceInstances(deckPieces)
-      : rerollCandidates(CANDIDATE_COUNT, deckPieces);
+      ? deckPieceInstances(deckPieces, rng.random)
+      : rerollCandidates(CANDIDATE_COUNT, deckPieces, rng.random);
   }
 
   function confirmSelection() {
     if (selectedSlots.length !== count) return;
 
     if (mode === "random") {
-      onApply(rerollSlots(board, tray, selectedSlots, deckPieces));
+      onApply(rerollSlots(board, tray, selectedSlots, deckPieces, rng.random), rng.state());
       return;
     }
 
@@ -89,6 +93,7 @@ function RerollModal({
         tray.map((p, index) =>
           nextReplacements[index] ? nextReplacements[index] : p,
         ) as Tray,
+        rng.state(),
       );
       return;
     }

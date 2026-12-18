@@ -10,7 +10,7 @@ import { shuffle } from "../utils/shuffle";
 import type { PieceTemplate, SpecialType } from "../types";
 
 interface SpecialDefinition {
-  create: () => PieceTemplate;
+  create: (random?: () => number) => PieceTemplate;
   label: string;
   summary: string;
   validate: (piece: unknown) => boolean;
@@ -95,13 +95,14 @@ export function createSpecialChoices(count: number): PieceTemplate[] {
 export function createRewardChoices(
   count: number,
   unlockedBaseIds: string[],
+  random = Math.random,
 ): PieceTemplate[] {
   const unlocked = new Set(unlockedBaseIds);
   const lockedBase = LOCKABLE_BLOCK_IDS.filter((id) => !unlocked.has(id))
     .map((id) => getPieceTemplate(id))
     .filter((piece): piece is PieceTemplate => piece !== undefined);
-  const specials = SPECIAL_TYPES.map((type) => SPECIAL_REGISTRY[type].create());
-  return shuffle([...lockedBase, ...specials]).slice(
+  const specials = SPECIAL_TYPES.map((type) => SPECIAL_REGISTRY[type].create(random));
+  return shuffle([...lockedBase, ...specials], random).slice(
     0,
     Math.min(count, lockedBase.length + specials.length),
   );
