@@ -45,6 +45,7 @@ export default function AppShell({ user, onUserChange }: AppShellProps) {
   const { gamePhase, playScreenProps, startScreenProps } = useGameSession(
     true,
     activeThemeId,
+    user.id,
   );
   const [multiplayerView, setMultiplayerView] = useState<
     "home" | "lobby" | "create"

@@ -30,11 +30,14 @@ export default function AuthGate() {
     }
 
     function handleStorage(event: StorageEvent) {
-      if (
-        (event.key === AUTH_TOKEN_KEY || event.key === AUTH_USER_KEY) &&
-        !localStorage.getItem(AUTH_TOKEN_KEY)
-      ) {
+      if (event.key !== AUTH_TOKEN_KEY || event.oldValue === event.newValue) return;
+      if (!event.newValue) {
         handleAuthExpired();
+      } else {
+        setUser(null);
+        setAuthCheckError(null);
+        setAuthChecking(true);
+        setAuthRetry((current) => current + 1);
       }
     }
 
@@ -102,5 +105,5 @@ export default function AuthGate() {
   if (authChecking) return null;
   if (!user) return <AuthScreen onAuthenticated={setUser} />;
 
-  return <AppShell user={user} onUserChange={setUser} />;
+  return <AppShell key={user.id} user={user} onUserChange={setUser} />;
 }

@@ -126,6 +126,7 @@ function resolveMarkUpdate(
 export function useGameSession(
   isAuthenticated = false,
   themeId: GameThemeId = "theme_classic",
+  userId?: string,
 ) {
   const [initialGame] = useState(loadSavedGame);
   const [gameMode, setGameMode] = useState<GameMode>(
@@ -266,8 +267,9 @@ export function useGameSession(
     removeSpecialFromDeck,
     specialStash,
     unlockedBlocks,
+    unlockSyncFailed,
     unlockBaseBlock,
-  } = useDeckBuilderState();
+  } = useDeckBuilderState(userId);
   const availableBaseSet = useMemo(
     () => new Set(availableBaseIds),
     [availableBaseIds],
@@ -1151,6 +1153,7 @@ export function useGameSession(
       canStartNewGame,
       loadoutIds,
       startFlow,
+      unlockSyncFailed,
       hardRequest: hardRequest.state,
       onModeSelect: selectGameMode,
       onCloseStartFlow: () => {
