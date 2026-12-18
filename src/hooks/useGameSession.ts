@@ -18,18 +18,13 @@ import {
   chooseAugment,
   createInitialAugmentState,
   getAugmentLevel,
-  getComboCorrectionBias,
-  getNextAugmentStateAfterPlacement,
   getTotalAugmentLevels,
   isAugmentLimitReached,
   shouldOfferAugmentChoice,
 } from "../features/augments";
 import {
   BONUS_PIECE,
-  advanceBonusPlacement,
   createBonusTimeState,
-  createBonusTray,
-  elapseBonusTime,
   restoreBonusSnapshot,
 } from "../features/bonusTime";
 import { CLEAR_TIER_LABEL, getClearTier } from "../features/clearFeedback";
@@ -40,7 +35,6 @@ import {
   loadSavedGame,
   saveCurrentGame,
 } from "../features/savedGame";
-import { createRewardChoices } from "../mocks/specials";
 import {
   getLoadoutPieces,
   MAX_BASE_DECK,
@@ -54,7 +48,7 @@ import {
   getPlacementDistanceSquared,
   hasMove,
 } from "../utils/placement";
-import { nextTray } from "../utils/tray";
+import { advanceClock, rewardChoices, playTurn, startNormal } from "../features/normalEngine";
 import {
   getMyBestScores,
   saveGameScore,
@@ -133,6 +127,7 @@ function resolveMarkUpdate(
 export function useGameSession(
   isAuthenticated = false,
   themeId: GameThemeId = "theme_classic",
+  userId?: string,
   onScoreSaved?: () => void,
 ) {
   const [initialGame] = useState(loadSavedGame);
@@ -233,14 +228,8 @@ export function useGameSession(
     () => [...getDeckPieces(deck), ...specialPieces],
     [deck, specialPieces],
   );
-  const [tray, setTray] = useState<Tray>(
-    () =>
-      initialGame?.tray ??
-      nextTray(initialGame?.board ?? EMPTY_BOARD, [
-        ...getDeckPieces(initialGame?.deck ?? DEFAULT_DECK),
-        ...(initialGame?.specialPieces ?? []),
-      ]),
-  );
+  const [rngState, setRngState] = useState(initialGame?.rngState ?? 0);
+  const [tray, setTray] = useState<Tray>(() => initialGame?.tray ?? [null, null, null]);
   const [clearingCells, setClearingCells] = useState<Set<string>>(
     () => new Set(),
   );
@@ -280,8 +269,9 @@ export function useGameSession(
     removeSpecialFromDeck,
     specialStash,
     unlockedBlocks,
+    unlockSyncFailed,
     unlockBaseBlock,
-  } = useDeckBuilderState();
+  } = useDeckBuilderState(userId);
   const availableBaseSet = useMemo(
     () => new Set(availableBaseIds),
     [availableBaseIds],
@@ -329,7 +319,8 @@ export function useGameSession(
     closestPlacementCell,
     cursorAnchorOffset,
     cursorPiece,
-    cursorPoint,
+    cursorRef,
+    cursorVisible,
     handlePieceSelect,
     handlePieceActivate,
     hoverCell,
@@ -395,13 +386,15 @@ export function useGameSession(
     gravityAnimating,
     handleItemClick,
     itemSlots,
+    setItemSlots,
     rerollModalSlot,
     resetItems,
     restoreItems,
     saveUndoSnapshot,
     undoSnapshot,
   } = useItemSystem({
-    enabled: gameMode === "normal",
+    rngState,
+    setRngState,
     specialPieceGroups,
     setSpecialPieceGroups,
     augmentState,
@@ -499,15 +492,11 @@ export function useGameSession(
     bonusTickRef.current = now;
     const current = bonusTimeRef.current;
     if (previous === null || current.remainingMs <= 0) return false;
-    const { remainingMs } = elapseBonusTime(current, now - previous);
-    if (remainingMs === 0) {
-      if (current.regularTray) setTray(current.regularTray);
-      updateBonusTime({ ...current, remainingMs: 0, regularTray: null });
-      clearSelection();
-      return true;
-    }
-    updateBonusTime({ ...current, remainingMs });
-    return false;
+    const tick = advanceClock(current, now - previous);
+    updateBonusTime(tick.bonusTime);
+    if (tick.restoredTray) setTray(tick.restoredTray);
+    if (tick.expired) clearSelection();
+    return tick.expired;
   }
 
   useEffect(() => {
@@ -537,8 +526,9 @@ export function useGameSession(
   }, [noMovesLeft, canUndo]);
 
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying || isClearing) return;
     saveCurrentGame({
+      rngState,
       gameMode,
       bonusTime,
       augmentState: scoringAugmentState,
@@ -558,6 +548,8 @@ export function useGameSession(
     });
   }, [
     gameMode,
+    rngState,
+    isClearing,
     bonusTime.placements,
     Math.ceil(bonusTime.remainingMs / 1000),
     augmentState,
@@ -640,7 +632,7 @@ export function useGameSession(
       if (bonusTimeRef.current.remainingMs > 0) return;
       if (specialDue) {
         setSpecialChoices(
-          createRewardChoices(SPECIAL_CHOICE_COUNT, unlockedBlocks),
+          rewardChoices(SPECIAL_CHOICE_COUNT, unlockedBlocks, rngState, specialsGranted),
         );
       } else {
         setAugmentChoiceOpen(true);
@@ -660,6 +652,7 @@ export function useGameSession(
     score,
     specialChoices,
     specialsGranted,
+    rngState,
     unlockedBlocks,
   ]);
 
@@ -710,10 +703,13 @@ export function useGameSession(
   ) {
     clearGameState();
     setSpecialPieces(carriedSpecials);
-    setTray(
-      serverTray ??
-        nextTray(EMPTY_BOARD, [...getDeckPieces(deckIds), ...carriedSpecials]),
-    );
+    const initial = serverTray
+      ? { tray: serverTray, rngState: 0 }
+      : startNormal(crypto.getRandomValues(new Uint32Array(1))[0], [
+          ...getDeckPieces(deckIds), ...carriedSpecials,
+        ]);
+    setTray(initial.tray);
+    setRngState(initial.rngState);
   }
 
   function resetHardGame() {
@@ -820,6 +816,7 @@ export function useGameSession(
     setSpecialPieces(saved.specialPieces);
     setSpecialMarks(createSpecialMarks(saved));
     setTray(saved.tray);
+    setRngState(saved.rngState ?? 0);
     setScore(saved.score);
     setAugmentState(saved.augmentState);
     setSpecialsGranted(saved.specialsGranted);
@@ -931,19 +928,14 @@ export function useGameSession(
     audio.resume();
     audio.play("placement", { color: piece.color });
 
-    const outcome = resolvePlacement({
-      augmentState: scoringAugmentState,
-      board,
-      bombCells,
-      boostCells,
-      col,
-      ghostCells,
-      goldenCells,
-      piece,
-      row,
-      scoreMultiplier,
-      comboMultiplier,
-    });
+    const turn = playTurn({
+      board, bombCells, boostCells, ghostCells, goldenCells, augmentState,
+      tray, deck: deckPieces, bonusTime: bonusTimeRef.current, score,
+      itemSlots, rngState, scoreMultiplier, comboMultiplier,
+    }, { slot: tray.findIndex(p => p?.uid === piece.uid), row, col },
+    server && confirmedTray ? { score: server.score, tray: confirmedTray } : undefined);
+    if (!turn) return;
+    const { outcome, state: next } = turn;
     const feedback = createBoardFeedback(
       ++feedbackSequence.current,
       piece,
@@ -990,7 +982,7 @@ export function useGameSession(
     );
     setSpecialPieceGroups(nextGroups);
     setClearingCells(outcome.clearingCells);
-    setScore((current) => server?.score ?? current + outcome.scoreGain);
+    setScore(next.score);
     setSpecialMarks({
       bomb: outcome.bombCells,
       boost: outcome.boostCells,
@@ -998,42 +990,15 @@ export function useGameSession(
       golden: outcome.goldenCells,
     });
 
-    const updatedTray = tray.map((p) =>
-      p?.uid === piece.uid ? null : p,
-    ) as Tray;
-    const trayCompleted = updatedTray.every((p) => !p);
-    const trayClearedLine = augmentState.trayClearedLine || outcome.cleared > 0;
-    if (trayCompleted && !trayClearedLine) comboStep.reset();
-    const previousBonus = bonusTimeRef.current;
-    const refreshedTray =
-      confirmedTray ??
-      (trayCompleted
-        ? previousBonus.remainingMs > 0
-          ? createBonusTray()
-          : nextTray(
-              outcome.settledBoard,
-              deckPieces,
-              getComboCorrectionBias(augmentState),
-            )
-        : updatedTray);
     saveUndoSnapshot();
-    const nextBonus = advanceBonusPlacement(
-      previousBonus,
-      gameMode,
-      refreshedTray,
-    );
-    const bonusStarted =
-      previousBonus.remainingMs === 0 && nextBonus.remainingMs > 0;
-    updateBonusTime(nextBonus);
+    if (turn.resetComboStep) comboStep.reset();
+    updateBonusTime(next.bonusTime);
     if (server) applyHardClock(server);
-    if (bonusStarted) bonusTickRef.current = performance.now();
-    setAugmentState((current) =>
-      getNextAugmentStateAfterPlacement(current, {
-        cleared: outcome.cleared,
-        trayCompleted,
-      }),
-    );
-    setTray(bonusStarted ? createBonusTray() : refreshedTray);
+    if (turn.bonusStarted) bonusTickRef.current = performance.now();
+    setAugmentState(next.augmentState);
+    setTray(next.tray);
+    setItemSlots(next.itemSlots);
+    setRngState(next.rngState);
     clearSelection();
 
     if (outcome.clearingCells.size) {
@@ -1114,7 +1079,8 @@ export function useGameSession(
         clearingCells,
         cursorAnchorOffset,
         cursorPiece,
-        cursorPoint,
+        cursorRef,
+        cursorVisible,
         handleCellClick,
         hoverCell,
         invalidPreview,
@@ -1140,6 +1106,7 @@ export function useGameSession(
       previewGain,
       score,
       modals: {
+        rngState,
         augmentChoiceOpen,
         deckModalOpen,
         deckPieces,
@@ -1189,6 +1156,7 @@ export function useGameSession(
       canStartNewGame,
       loadoutIds,
       startFlow,
+      unlockSyncFailed,
       hardRequest: hardRequest.state,
       onModeSelect: selectGameMode,
       onCloseStartFlow: () => {

@@ -11,8 +11,8 @@ export interface LineTemplate extends PieceTemplate {
 // The line block can be any polyomino shape. When placed it clears every block in the row
 // and column of each of its cells (a cross through every cell). The id encodes the shape so
 // the tray solver caches it correctly.
-export function createLineTemplate(): LineTemplate {
-  const base = PIECES[Math.floor(Math.random() * PIECES.length)];
+export function createLineTemplate(random = Math.random): LineTemplate {
+  const base = PIECES[Math.floor(random() * PIECES.length)];
   return {
     id: `line-${base.id}`,
     cells: base.cells.map(([row, col]) => [row, col]),

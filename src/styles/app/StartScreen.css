@@ -267,6 +267,22 @@
   height: 4cqw;
 }
 
+.start-unlock-sync-warning {
+  background: #fff4cf;
+  border: 1px solid #bd7e0a;
+  border-radius: 8px;
+  bottom: 4px;
+  color: #553500;
+  font-size: clamp(10px, 2.5cqw, 13px);
+  left: 5%;
+  margin: 0;
+  padding: 4px 8px;
+  position: absolute;
+  text-align: center;
+  width: 90%;
+  z-index: 5;
+}
+
 .start-theme,
 .start-utilities {
   background: linear-gradient(150deg, #d2f5ffdf, #a8def5e8);

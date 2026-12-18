@@ -3,34 +3,16 @@ import "../../styles/AugmentChoiceModal.css";
 import {
   getAugmentEffectText,
   getAugmentLevel,
-  getAugmentMaxLevel,
   getNextAugmentScore,
 } from "../../features/augments";
 import {
-  AUGMENT_CHOICE_COUNT,
   AUGMENT_TYPE_LABEL,
-  augmentDetails,
 } from "../../mocks/augmentData";
-import { shuffleInPlace } from "../../utils/shuffle";
+import { augmentChoices } from "../../features/normalEngine";
 import type { AugmentDetail, AugmentId, AugmentState } from "../../types";
 
-// Pick `count` distinct augments at random, excluding any augment that has
-// already reached its max level.
-function pickRandomAugments(
-  count: number,
-  augmentState: AugmentState,
-): AugmentDetail[] {
-  const pool = shuffleInPlace(
-    augmentDetails.filter(
-      (augment) =>
-        getAugmentLevel(augmentState, augment.id) <
-        getAugmentMaxLevel(augment.id),
-    ),
-  );
-  return pool.slice(0, Math.min(count, pool.length));
-}
-
 interface AugmentChoiceModalProps {
+  rngState: number;
   augmentState: AugmentState;
   onChoose: (id: AugmentId) => void;
   score: number;
@@ -38,12 +20,13 @@ interface AugmentChoiceModalProps {
 
 export function AugmentChoiceModal({
   augmentState,
+  rngState,
   onChoose,
   score,
 }: AugmentChoiceModalProps) {
   // Roll the offered augments once per modal mount so they stay stable while open.
   const [choices] = useState<AugmentDetail[]>(() =>
-    pickRandomAugments(AUGMENT_CHOICE_COUNT, augmentState),
+    augmentChoices(augmentState, rngState),
   );
 
   return (

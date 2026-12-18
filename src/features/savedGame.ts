@@ -27,6 +27,7 @@ import type {
 
 export interface LoadedGame extends SavedItemState {
   gameMode: GameMode;
+  rngState?: number;
   bonusTime: BonusTimeState;
   specialPieceGroups: SpecialPieceGroups;
   augmentState: AugmentState;
@@ -44,6 +45,7 @@ export interface LoadedGame extends SavedItemState {
 
 export interface CurrentGameSnapshot {
   gameMode: GameMode;
+  rngState?: number;
   bonusTime: BonusTimeState;
   specialPieceGroups?: SpecialPieceGroups;
   augmentState: AugmentState;
@@ -122,6 +124,7 @@ export function loadSavedGame(): LoadedGame | null {
 
     return {
       gameMode: "normal",
+      rngState: typeof savedGame.rngState === "number" ? savedGame.rngState >>> 0 : 0,
       bonusTime: getSavedBonusTime(savedGame.bonusTime, isValidTray),
       augmentState: getSavedAugmentState(savedGame),
       board: cloneBoard(savedGame.board as Board),
@@ -163,6 +166,7 @@ export function clearSavedGame(): void {
 
 export function saveCurrentGame({
   gameMode,
+  rngState,
   bonusTime,
   specialPieceGroups,
   augmentState,
@@ -185,6 +189,7 @@ export function saveCurrentGame({
       SAVED_GAME_KEY,
       JSON.stringify({
         gameMode,
+        rngState,
         bonusTime,
         augmentState,
         board,

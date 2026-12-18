@@ -35,29 +35,22 @@ function RankingScreen({
   themeId,
 }: RankingScreenProps) {
   const [activeType, setActiveType] = useState<RankingType>("normal");
-  const [page, setPage] = useState(0);
   const [rankings, setRankings] = useState<RankingEntry[]>([]);
   const [myRanking, setMyRanking] = useState<RankingEntry | null>(null);
-  const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<(ReportedError & { type: RankingType }) | null>(null);
   const latestRequest = useRef(0);
   const visibleError = error?.type === activeType ? error : null;
 
-  const loadRanking = useCallback(async (type: RankingType, requestedPage: number) => {
+  const loadRanking = useCallback(async (type: RankingType) => {
     const request = ++latestRequest.current;
     setLoading(true);
     setError(null);
     try {
-      const result = await fetchRanking(type, requestedPage, currentUserId);
+      const result = await fetchRanking(type, currentUserId);
       if (request !== latestRequest.current) return;
-      if (requestedPage > 0 && requestedPage >= result.totalPages) {
-        setPage(Math.max(0, result.totalPages - 1));
-        return;
-      }
       setRankings(result.rankings);
       setMyRanking(result.myRanking);
-      setTotalPages(result.totalPages);
       setError(null);
     } catch (requestError) {
       if (request !== latestRequest.current) return;
@@ -76,12 +69,15 @@ function RankingScreen({
   }, [currentUserId]);
 
   useEffect(() => {
-    void loadRanking(activeType, page);
+    void loadRanking(activeType);
     return () => { latestRequest.current++; };
-  }, [activeType, page, loadRanking]);
+  }, [activeType, loadRanking]);
 
   const showMyRankingBelow = !visibleError && myRanking !== null &&
     !rankings.some((entry) => entry.userId === currentUserId);
+  const podium = [2, 1, 3].map((rank) => rankings.find((entry) => entry.rank === rank));
+  const hasPodium = podium.some(Boolean);
+  const listRankings = hasPodium ? rankings.filter((entry) => entry.rank > 3) : rankings;
 
   return (
     <main
@@ -113,8 +109,6 @@ function RankingScreen({
                   setLoading(true);
                   setRankings([]);
                   setMyRanking(null);
-                  setTotalPages(0);
-                  setPage(0);
                   setActiveType(category.type);
                 }
               }}
@@ -133,7 +127,7 @@ function RankingScreen({
               <button
                 className="menu-button menu-primary"
                 disabled={loading}
-                onClick={() => void loadRanking(activeType, page)}
+                onClick={() => void loadRanking(activeType)}
                 type="button"
               >
                 다시 시도
@@ -144,34 +138,63 @@ function RankingScreen({
           ) : rankings.length === 0 ? (
             <p className="ranking-state">아직 등록된 랭킹이 없습니다.</p>
           ) : (
-            <ol aria-label="랭킹 목록" className={`ranking-list${totalPages > 1 ? " is-paginated" : ""}${loading ? " is-loading" : ""}`} inert={loading}>
-              {rankings.map((entry) => (
-                <RankingRow
-                  currentUserId={currentUserId}
-                  entry={entry}
-                  onSelectProfile={onSelectProfile}
-                  key={`${entry.userId}-${entry.rank}`}
-                />
-              ))}
-            </ol>
-          )}
-          {showMyRankingBelow && myRanking && (
-            <aside className="ranking-my-sticky" aria-label="내 랭킹">
-              <ol className="ranking-list">
-                <RankingRow currentUserId={currentUserId} entry={myRanking} onSelectProfile={onSelectProfile} />
+            <div className={`ranking-results${loading ? " is-loading" : ""}`} inert={loading}>
+              {hasPodium && (
+                <div className="ranking-podium" aria-label="상위 3명">
+                  {podium.map((entry, index) => entry ? (
+                    <PodiumPlayer key={entry.userId} entry={entry} isCurrentUser={entry.userId === currentUserId} onSelectProfile={onSelectProfile} />
+                  ) : <div key={index} aria-hidden="true" />)}
+                </div>
+              )}
+              <ol aria-label="랭킹 목록" className={`ranking-list${hasPodium ? " has-podium" : ""}`}>
+                {listRankings.map((entry) => (
+                  <RankingRow
+                    currentUserId={currentUserId}
+                    entry={entry}
+                    onSelectProfile={onSelectProfile}
+                    key={`${entry.userId}-${entry.rank}`}
+                  />
+                ))}
+                {showMyRankingBelow && myRanking && (
+                  <>
+                    <li aria-hidden="true" className="ranking-ellipsis">⋮</li>
+                    <RankingRow
+                      currentUserId={currentUserId}
+                      entry={myRanking}
+                      onSelectProfile={onSelectProfile}
+                    />
+                  </>
+                )}
               </ol>
-            </aside>
-          )}
-          {!visibleError && totalPages > 0 && (
-            <nav className="ranking-pagination" aria-label="랭킹 페이지">
-              <button type="button" disabled={loading || page === 0} onClick={() => { latestRequest.current++; setLoading(true); setPage(page - 1); }}>이전</button>
-              <span aria-live="polite">{page + 1} / {totalPages}</span>
-              <button type="button" disabled={loading || page + 1 >= totalPages} onClick={() => { latestRequest.current++; setLoading(true); setPage(page + 1); }}>다음</button>
-            </nav>
+            </div>
           )}
         </section>
       </section>
     </main>
+  );
+}
+
+function PodiumPlayer({ entry, isCurrentUser, onSelectProfile }: {
+  entry: RankingEntry;
+  isCurrentUser: boolean;
+  onSelectProfile: (userId: string) => void;
+}) {
+  const medal = MEDAL_ASSETS[entry.rank as keyof typeof MEDAL_ASSETS];
+  return (
+    <button
+      type="button"
+      className={`ranking-podium-player rank-${entry.rank}${isCurrentUser ? " is-current-user" : ""}`}
+      aria-label={`${entry.rank}위 ${entry.nickname}, ${entry.score.toLocaleString()}점${isCurrentUser ? ", 내 랭킹" : ""}, 프로필 보기`}
+      aria-current={isCurrentUser ? "true" : undefined}
+      onClick={() => onSelectProfile(entry.userId)}
+    >
+      <img className="ranking-podium-medal" src={medal.src} alt="" aria-hidden="true" />
+      <span className="ranking-podium-block">
+        <span className="ranking-podium-rank">{entry.rank}</span>
+        <span className="ranking-podium-name">{entry.nickname}{isCurrentUser && <span className="ranking-you">나</span>}</span>
+        <strong className="ranking-podium-score">{entry.score.toLocaleString()}</strong>
+      </span>
+    </button>
   );
 }
 

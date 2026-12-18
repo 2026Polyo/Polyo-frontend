@@ -47,6 +47,7 @@ export default function AppShell({ user, onUserChange }: AppShellProps) {
   const { gamePhase, playScreenProps, startScreenProps } = useGameSession(
     true,
     activeThemeId,
+    user.id,
     () => void shopAccount.refresh(),
   );
   const [multiplayerView, setMultiplayerView] = useState<

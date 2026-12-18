@@ -7,8 +7,8 @@ export interface GoldenTemplate extends PieceTemplate {
   color: "golden";
 }
 
-export function createGoldenTemplate(): GoldenTemplate {
-  const base = PIECES[Math.floor(Math.random() * PIECES.length)];
+export function createGoldenTemplate(random = Math.random): GoldenTemplate {
+  const base = PIECES[Math.floor(random() * PIECES.length)];
   return {
     id: `golden-${base.id}`,
     cells: base.cells.map(([row, col]) => [row, col]),

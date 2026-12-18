@@ -21,7 +21,7 @@ export default memo(function PracticeBlockPalette({
   onPieceActivate,
 }: PracticeBlockPaletteProps) {
   return (
-    <aside className="practice-palette" aria-label="블록 목록">
+    <aside className="practice-palette" aria-label="연습용 블록 목록">
       <div className="practice-block-list tray" aria-label="연습용 블록 목록">
         {pieces.map((piece) => {
           const bounds = pieceBounds(piece);
