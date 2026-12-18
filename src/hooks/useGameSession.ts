@@ -581,14 +581,22 @@ export function useGameSession(
     if (!gameOver || scoreSavedRef.current) return;
 
     scoreSavedRef.current = true;
+    if (gameMode === "hard") {
+      // 하드모드 최고점은 서버가 게임 종료 시 직접 기록한다. 화면 표시만 맞춘다.
+      onScoreSaved?.();
+      setDatabaseBestScores((current) => ({
+        ...current,
+        hardBestScore: Math.max(current.hardBestScore, score),
+      }));
+      return;
+    }
     void saveGameScore(gameMode, score, completionId())
       .then((saved) => {
         onScoreSaved?.();
-        setDatabaseBestScores((current) =>
-          gameMode === "normal"
-            ? { ...current, normalBestScore: saved.bestScore }
-            : { ...current, hardBestScore: saved.bestScore },
-        );
+        setDatabaseBestScores((current) => ({
+          ...current,
+          normalBestScore: saved.bestScore,
+        }));
       })
       .catch((error: unknown) => {
         console.error("게임 점수 저장 실패", error);
