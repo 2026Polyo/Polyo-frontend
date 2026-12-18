@@ -4,6 +4,13 @@
   inset: 0;
   background: #07152f;
 }
+
+/* 연습실에서는 네온 보드와 밝은 기능 패널이 자연스럽게 이어지도록 배경을 살짝 밝힌다. */
+.practice-shell[data-game-theme="theme_neon"] {
+  background:
+    radial-gradient(ellipse at 50% 18%, #18263d 0%, #0f1a2b 54%, #0b1320 100%);
+}
+
 .practice-transition-out {
   animation: practice-fade-out 770ms ease-in both;
 }

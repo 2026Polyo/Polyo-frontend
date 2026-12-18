@@ -4,14 +4,25 @@ export const PracticeStage = styled.section`
   && {
     width: min(100%, 900px);
     margin-inline: auto;
+    --practice-panel-bg: var(--menu-paper);
+    --practice-panel-border: var(--surface-card-border);
+    --practice-panel-shadow: var(--shadow-sm);
+    --practice-button-bg: var(--menu-blue-button);
+    --practice-button-border: #579ee5;
+    --practice-button-shadow: inset 0 0 0 2px #edfaff, 0 3px #72a9e2;
+    --practice-ink: var(--menu-ink);
+    --practice-muted: var(--text-muted);
   }
 
-  main.practice-shell[data-game-theme="theme_neon"] & {
-    --text-strong: var(--menu-ink);
-    --text-body: #385e84;
-    --text-muted: #5e7d9c;
-    --surface-card: #fbfdff;
-    --surface-card-border: #b5d9f7;
+  main.practice-shell[data-game-theme]:not([data-game-theme="theme_classic"]) & {
+    --practice-panel-bg: var(--surface-card);
+    --practice-panel-border: var(--surface-card-border);
+    --practice-panel-shadow: var(--shadow-md);
+    --practice-button-bg: var(--panel-slot);
+    --practice-button-border: var(--panel-dark-border);
+    --practice-button-shadow: var(--shadow-sm);
+    --practice-ink: var(--text-strong);
+    --practice-muted: var(--text-muted);
   }
 
   .practice-workspace {
@@ -36,11 +47,11 @@ export const PracticeStage = styled.section`
     gap: 12px;
     padding: 12px;
     margin-bottom: 14px;
-    color: var(--text-strong);
-    background: var(--menu-paper);
-    border: 1px solid var(--surface-card-border);
+    color: var(--practice-ink);
+    background: var(--practice-panel-bg);
+    border: 1px solid var(--practice-panel-border);
     border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--practice-panel-shadow);
   }
 
   .practice-controls label {
@@ -55,7 +66,7 @@ export const PracticeStage = styled.section`
 
   .practice-theme-label {
     flex: none;
-    color: var(--text-strong);
+    color: var(--practice-ink);
     font-size: 13px;
     font-weight: 800;
   }
@@ -69,10 +80,10 @@ export const PracticeStage = styled.section`
     min-width: 0;
     min-height: 42px;
     padding: 6px 12px;
-    color: var(--text-strong);
-    background: var(--menu-blue-button);
-    border: 1px solid #579ee5;
-    box-shadow: inset 0 0 0 2px #edfaff, 0 3px #72a9e2;
+    color: var(--practice-ink);
+    background: var(--practice-button-bg);
+    border: 1px solid var(--practice-button-border);
+    box-shadow: var(--practice-button-shadow);
     border-radius: var(--radius-md);
     font: inherit;
     font-size: 13px;
@@ -82,7 +93,7 @@ export const PracticeStage = styled.section`
   }
 
   .practice-theme-trigger span:last-child {
-    color: var(--text-muted);
+    color: var(--practice-muted);
     font-size: 11px;
     font-weight: 700;
   }
@@ -94,7 +105,7 @@ export const PracticeStage = styled.section`
 
   .practice-theme-trigger:active {
     transform: translateY(2px);
-    box-shadow: inset 0 0 0 2px #edfaff, 0 1px #72a9e2;
+    box-shadow: var(--practice-button-shadow);
   }
 
   .practice-theme-trigger:focus-visible,
@@ -108,11 +119,11 @@ export const PracticeStage = styled.section`
     max-height: min(760px, calc(100dvh - 28px));
     margin: auto;
     padding: 22px;
-    color: var(--text-strong);
-    background: var(--menu-paper);
-    border: 2px solid white;
+    color: var(--practice-ink);
+    background: var(--practice-panel-bg);
+    border: 2px solid var(--practice-panel-border);
     border-radius: clamp(19px, 4vw, 29px);
-    box-shadow: 0 10px 22px var(--menu-paper-shadow);
+    box-shadow: var(--practice-panel-shadow);
   }
 
   .practice-theme-dialog::backdrop {
@@ -132,14 +143,14 @@ export const PracticeStage = styled.section`
   .practice-theme-dialog-kicker {
     display: block;
     margin-bottom: 3px;
-    color: var(--text-muted);
+    color: var(--practice-muted);
     font-size: 11px;
     font-weight: 800;
   }
 
   .practice-theme-dialog h2 {
     margin: 0;
-    color: var(--menu-ink);
+    color: var(--practice-ink);
     font-size: clamp(22px, 5vw, 30px);
     font-weight: 950;
   }
@@ -167,11 +178,11 @@ export const PracticeStage = styled.section`
     min-width: 0;
     padding: 0;
     overflow: hidden;
-    color: var(--text-strong);
-    background: var(--surface-card);
-    border: 2px solid var(--surface-card-border);
+    color: var(--practice-ink);
+    background: var(--practice-panel-bg);
+    border: 2px solid var(--practice-panel-border);
     border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--practice-panel-shadow);
     font: inherit;
     text-align: left;
     cursor: pointer;
@@ -180,8 +191,8 @@ export const PracticeStage = styled.section`
 
   .practice-theme-option:hover {
     transform: translateY(-2px);
-    border-color: #579ee5;
-    box-shadow: var(--shadow-md);
+    border-color: var(--practice-button-border);
+    box-shadow: var(--practice-panel-shadow);
   }
 
   .practice-theme-option.selected {
@@ -206,9 +217,8 @@ export const PracticeStage = styled.section`
   .practice-theme-option-name {
     display: block;
     padding: 11px 13px 13px;
-    color: var(--menu-ink);
+    color: var(--practice-ink);
     font-size: 14px;
-    font-weight: 900;
   }
 
   .practice-theme-option-check {
@@ -238,10 +248,10 @@ export const PracticeStage = styled.section`
     min-width: 0;
     min-height: 42px;
     padding: 6px 10px;
-    color: var(--text-strong);
-    background: var(--menu-blue-button);
-    border: 1px solid #579ee5;
-    box-shadow: inset 0 0 0 2px #edfaff, 0 3px #72a9e2;
+    color: var(--practice-ink);
+    background: var(--practice-button-bg);
+    border: 1px solid var(--practice-button-border);
+    box-shadow: var(--practice-button-shadow);
     border-radius: var(--radius-md);
     font: inherit;
   }
@@ -260,11 +270,11 @@ export const PracticeStage = styled.section`
     min-width: 0;
     max-height: min(720px, calc(100dvh - 48px));
     padding: 16px;
-    color: var(--text-strong);
-    background: var(--menu-paper);
-    border: 1px solid var(--surface-card-border);
+    color: var(--practice-ink);
+    background: var(--practice-panel-bg);
+    border: 1px solid var(--practice-panel-border);
     border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--practice-panel-shadow);
   }
 
   .practice-palette-heading {
@@ -303,7 +313,7 @@ export const PracticeStage = styled.section`
     border: 0;
     box-shadow: none;
     scrollbar-width: thin;
-    scrollbar-color: var(--surface-card-border) transparent;
+    scrollbar-color: var(--practice-panel-border) transparent;
   }
 
   .practice-block-list .piece-preview {
@@ -312,9 +322,9 @@ export const PracticeStage = styled.section`
     min-width: 0;
     padding: 6px;
     touch-action: pan-y;
-    background: var(--menu-blue-button);
-    border: 1px solid #579ee5;
-    box-shadow: inset 0 0 0 2px #edfaff, 0 3px #72a9e2;
+    background: var(--practice-button-bg);
+    border: 1px solid var(--practice-button-border);
+    box-shadow: var(--practice-button-shadow);
     border-radius: var(--radius-md);
   }
 
