@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { Snowfall } from "./Snowfall";
+import { useEffect, useId, useRef, useState } from "react";
 import { Gift } from "lucide-react";
 import type { CSSProperties } from "react";
 import { Global, keyframes } from "@emotion/react";
@@ -48,52 +49,78 @@ const Badge = styled.span`
 `;
 
 export function GiftBadge() {
-  return <Badge><Gift aria-hidden />선물이 있어요!!</Badge>;
+  return <Badge data-snow-exclude><Gift aria-hidden />선물이 있어요!!</Badge>;
 }
 
 const Garland = styled.div`
-  position: absolute;
-  width: 100%;
-  left: 0;
-  top: 3%;
+  position: fixed;
+  inset: 0 0 auto;
   display: flex;
   pointer-events: none;
-  svg { flex: 1; min-width: 0; overflow: visible; }
+  height: min(15vw, 9dvh, 90px);
+  svg { flex: 1; min-width: 0; height: 100%; overflow: visible; }
   svg + svg { display: none; }
-  @media (orientation: landscape) {
-    position: fixed;
-    inset: 0 0 auto;
-    height: min(9dvh, 90px);
-    svg + svg { display: block; }
-    svg { height: 100%; }
+  @media (min-width: 760px) {
+    svg:nth-of-type(2) { display: block; }
   }
-  @media (orientation: landscape) and (max-width: 1499px) {
-    svg:last-of-type { display: none; }
+  @media (min-width: 1420px) {
+    svg:last-child { display: block; }
   }
   @media (prefers-reduced-motion: no-preference) {
-    ellipse { animation: ${twinkle} 1.1s infinite alternate; }
+    .glow { animation: ${twinkle} 1.6s ease-in-out infinite alternate; }
   }
 `;
 
+// Each span shares its endpoints with the next. Sample the same quadratic for the bulbs.
+const strands = [
+  [[0, 4, 242, 14, 74], [242, 14, 600, 4, 103]],
+  [[0, 4, 329, 8, 96], [329, 8, 600, 4, 65]],
+  [[0, 4, 213, 16, 62], [213, 16, 600, 4, 110]],
+];
+const bulbs = ["#ff5564", "#ffcf51", "#55ffbf", "#fff1b2", "#ff9251"];
+
 export function ChristmasLights() {
+  const id = useId();
   return (
     <Garland aria-hidden>
-      {[0, 1, 2].map(section => (
-    <svg key={section} viewBox="0 0 600 90" preserveAspectRatio="none">
-      <path d="M0 10 Q150 90 300 10 Q450 90 600 10" stroke="#10534c" strokeWidth="4" fill="none" />
-      {Array.from({length: 20}, (_, i) => {
-        const x = 15 + i * 30;
-        const t = (x % 300) / 300;
-        const color = ["#ff5155","#ffda59","#73ffb5","#fffbde"][i % 4];
-        return (
-          <g key={i} transform={`translate(${x} ${10 + 160*t*(1-t)}) rotate(${(t-.5)*42})`}>
-            <rect x="-4" width="8" height="8" rx="2" fill="#145847"/>
-            <ellipse cy="14" rx="6" ry="9" fill={color}
-              style={{filter: `drop-shadow(0 0 6px ${color})`, animationDelay: `-${i*.37}s`}}/>
-          </g>
-        );
-      })}
-    </svg>
+      {strands.map((spans, section) => (
+        <svg key={section} viewBox="0 0 600 90" preserveAspectRatio="none">
+          <defs>
+            {bulbs.map((color, i) => (
+              <radialGradient key={color} id={`${id}-${section}-${i}`}>
+                <stop stopColor={color} stopOpacity=".98" />
+                <stop offset=".32" stopColor={color} stopOpacity=".42" />
+                <stop offset="1" stopColor={color} stopOpacity="0" />
+              </radialGradient>
+            ))}
+          </defs>
+          {spans.map(([x, y, end, tip, sag], span) => {
+            const count = Math.round((end - x) / 33);
+            return (
+              <g key={span}>
+                <path d={`M${x} ${y} Q${(x + end) / 2} ${sag} ${end} ${tip}`}
+                  stroke="#32605b" strokeWidth="3" strokeLinecap="round" fill="none" />
+                {Array.from({ length: count }, (_, i) => {
+                  const n = i + span * 13 + section * 29;
+                  const t = (i + .5 + .19 * Math.sin(n * 2.3)) / count;
+                  const px = x + (end - x) * t;
+                  const py = y * (1-t)**2 + 2 * sag * t * (1-t) + tip * t**2;
+                  const tilt = (t - .5) * 28 + 13 * Math.sin(n * 4.4);
+                  const hue = (n + Math.floor(n / 7)) % bulbs.length;
+                  return (
+                    <g key={i} transform={`translate(${px} ${py}) rotate(${tilt})`}>
+                      <rect x="-4" y="-1" width="8" height="10" rx="2" fill="#143932" />
+                      <circle className="glow" cy="15" r="33" fill={`url(#${id}-${section}-${hue})`}
+                        style={{ animationDelay: `-${n * .71}s` }} />
+                      <ellipse cy="15" rx="6" ry="9" fill={bulbs[hue]} />
+                      <ellipse cy="14" rx="3" ry="6" fill="#fffde0" />
+                    </g>
+                  );
+                })}
+              </g>
+            );
+          })}
+        </svg>
       ))}
     </Garland>
   );
@@ -310,11 +337,14 @@ export function ChristmasGift({wallet, onOpened}: {
 }
 
 export function ChristmasStyles() {
-  return <Global styles={{
+  return <><Snowfall /><Global styles={{
+    'main:is(.menu-scene, .play-shell)[data-game-theme="theme_christmas"]': {
+      background: "radial-gradient(ellipse at 50% 46%, #d53932, transparent 76%), linear-gradient(#680e1c, #a51b24 36%, #881423)",
+    },
+    '.start-shell[data-game-theme="theme_christmas"] :is(.start-profile,.start-logout)': {
+      position: "fixed", top: "min(15vw, 9dvh, 90px)",
+    },
     '@media (orientation: landscape)': {
-      '.start-shell[data-game-theme="theme_christmas"] :is(.start-profile,.start-logout)': {
-        position: "fixed", top: "min(9dvh, 90px)",
-      },
       '.start-shell[data-game-theme="theme_christmas"] :is(.start-side-left-top,.start-side-right-top)': {
         top: "22%",
       },
@@ -340,5 +370,5 @@ export function ChristmasStyles() {
     },
     '.shop-preview.shop-preview-christmas': { background: "#ffefce" },
     '.shop-preview-christmas .shop-preview-board': { background: "#0c4c43" },
-  }}/>;
+  }}/></>;
 }

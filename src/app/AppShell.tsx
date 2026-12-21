@@ -170,7 +170,7 @@ export default function AppShell({ user, onUserChange }: AppShellProps) {
       }}
       deck={
         <ThemeScope themeId={activeThemeId}>
-          <DeckScreen {...startScreenProps} />
+          <DeckScreen key={activeThemeId + user.id} {...startScreenProps} userId={user.id} />
         </ThemeScope>
       }
       home={homeRoute}

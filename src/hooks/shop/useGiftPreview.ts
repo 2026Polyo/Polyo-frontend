@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import type { ShopAccountState } from "./useShopAccount";
 
 const christmas = "theme_christmas";
+// Keep replay requests separate from saved ornaments and consume only on deck entry.
+export const treeIntroPreviews = import.meta.env.DEV ? new Set<string>() : undefined;
 
 function usePreview(wallet: ShopAccountState, userId: string): ShopAccountState {
   const [preview, setPreview] = useState<{ user: string; opened: boolean } | null>(null);
@@ -14,6 +16,7 @@ function usePreview(wallet: ShopAccountState, userId: string): ShopAccountState 
           document.querySelector('dialog[open], [role="dialog"], .start-dialog-backdrop') ||
           (event.target instanceof Element && event.target.closest("input, textarea, [contenteditable]"))) return;
       event.preventDefault();
+      treeIntroPreviews?.add(userId);
       setPreview({ user: userId, opened: false });
     }
     window.addEventListener("keydown", replay);

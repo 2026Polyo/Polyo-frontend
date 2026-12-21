@@ -21,7 +21,6 @@ export const FirTier = memo(function FirTier({ tier }: { tier: number }) {
         width: width + "%",
         height: height / 4.8 + "%",
         top: top / 4.8 + "%",
-        animationDelay: tier * 100 + "ms",
       }}>
       <defs>
         <linearGradient id={gradient} x2="0" y2="1">
