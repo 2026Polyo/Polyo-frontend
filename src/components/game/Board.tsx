@@ -17,17 +17,15 @@ import {
   JellyBoardEffects,
   MinecraftTile,
   MinecraftBoardEffects,
-  CatTile,
   CatDecorations,
   CatBoardEffects,
   CatPawDefinition,
 } from "../theme";
 import {
   JELLY_LANDING_MS,
-  getCatConnections,
   type CatCell,
 } from "../../features/themes";
-import { catConnectionGroup, getSpecialAppearance } from "../../features/themes";
+import { getSpecialAppearance } from "../../features/themes";
 import { SPECIAL_LABELS } from "../../mocks/specials";
 const EMPTY_SPECIAL_GROUPS: SpecialPieceGroups = {};
 
@@ -61,7 +59,6 @@ interface BoardCellProps {
   isPreviewClearing: boolean;
   placedId?: number;
   neonSheet?: string;
-  catConnections?: string;
   handlers: React.RefObject<CellHandlers>;
 }
 
@@ -75,7 +72,6 @@ const BoardCell = memo(function BoardCell({
   isPreviewClearing,
   placedId,
   neonSheet,
-  catConnections,
   handlers,
 }: BoardCellProps) {
   const theme = useGameTheme();
@@ -113,15 +109,6 @@ const BoardCell = memo(function BoardCell({
       onBlur={() => handlers.current.onCellLeave()}
       type="button"
     >
-      {theme.tileStyle === "cat" && (
-        <CatTile
-          row={row}
-          col={col}
-          color={renderedColor}
-          filled={Boolean(filledColor)}
-          joined={catConnections}
-        />
-      )}
       {theme.tileStyle === "jelly" && filledColor && (
         <span
           key={placedId ?? "rest"}
@@ -191,9 +178,16 @@ function Board({
         : [],
     [board, clearingCells, theme.tileStyle],
   );
-  const isCatFilled = (row: number, col: number) => Boolean(board[row]?.[col]);
-  const isCatRemaining = (row: number, col: number) =>
-    isCatFilled(row, col) && !clearingCells.has(`${row}-${col}`);
+  const catPreview = useMemo(() => {
+    if (theme.tileStyle !== "cat" || !selectedPiece || !previewCells.size) return;
+    return {
+      color: selectedPiece.color,
+      cells: [...previewCells].map((key): CatCell => {
+        const [row, col] = key.split("-").map(Number);
+        return [row, col];
+      }),
+    };
+  }, [theme.tileStyle, selectedPiece, previewCells]);
   const catClearPreview = useMemo(() => {
     if (theme.tileStyle !== "cat") return [];
     return [...previewClearingCells]
@@ -218,26 +212,6 @@ function Board({
             const previewColor = isPreview
               ? (selectedPiece?.color ?? null)
               : null;
-            let catConnections: string | undefined;
-            if (theme.tileStyle === "cat") {
-              const connectionGroup = catConnectionGroup(
-                board,
-                specialPieceGroups,
-                rowIndex,
-                colIndex,
-              );
-              catConnections = getCatConnections(
-                isPreview && selectedPiece
-                  ? (r, c) => previewCells.has(`${r}-${c}`)
-                  : (r, c) =>
-                      (isClearing ? isCatFilled(r, c) : isCatRemaining(r, c)) &&
-                      connectionGroup ===
-                        catConnectionGroup(board, specialPieceGroups, r, c),
-                rowIndex,
-                colIndex,
-              );
-            }
-
             return (
               <BoardCell
                 key={key}
@@ -252,7 +226,6 @@ function Board({
                 placedId={
                   cell && placedCells?.has(key) ? feedback?.id : undefined
                 }
-                catConnections={catConnections}
                 handlers={handlers}
               />
             );
@@ -284,6 +257,7 @@ function Board({
         {theme.tileStyle === "cat" && (
           <CatDecorations
             cells={catCells}
+            preview={catPreview}
             rows={8}
             cols={8}
             board={board}
