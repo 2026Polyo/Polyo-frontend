@@ -12,6 +12,8 @@ interface PieceTrayProps {
   ) => void;
   onPieceActivate: (piece: PieceInstance) => void;
   selectedId: string | null;
+  /** Keep a submitted piece out of its slot until the server resolves the move. */
+  placingId?: string | null;
   /** Three slots in solo play; the match shares six. */
   tray: readonly (PieceInstance | null)[];
 }
@@ -22,6 +24,7 @@ function PieceTray({
   onPieceSelect,
   onPieceActivate,
   selectedId,
+  placingId,
   tray,
 }: PieceTrayProps) {
   const theme = useGameTheme();
@@ -32,7 +35,7 @@ function PieceTray({
       data-game-theme={theme.id}
     >
       {tray.map((piece, index) =>
-        piece ? (
+        piece && piece.uid !== placingId ? (
           <PiecePreview
             disabled={disabled}
             key={piece.uid}

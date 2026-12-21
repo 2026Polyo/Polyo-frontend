@@ -6,6 +6,17 @@
   justify-content: center;
 }
 
+.play-shell {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.play-shell :is(input, textarea, [contenteditable="true"]) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 /* While a block is held, keep the pointer visible as a closed "grabbing" hand. */
 .app-shell.has-cursor-piece,
 .app-shell.has-cursor-piece * {
@@ -658,14 +669,11 @@
   /* Each piece is sized to its own span (longest side, at least 3 cells) so small pieces read
      clearly while a 5-cell line still fits its slot. Slot = tray width minus padding, border and
      the two 10px gaps, split in 3, minus the 6px preview padding on each side. */
-  --solo-piece-span: max(var(--piece-span, 5), 3);
   --mini-cell-size: max(6px, min(
     var(--solo-cell-max, 26px),
-    (((var(--solo-tray-w) - 2 * var(--solo-tray-pad) - 22px) / 3 - 12px) - (var(--solo-piece-span) - 1) * 2px) / var(--solo-piece-span),
-    ((var(--solo-tray-h) - 12px) - (var(--solo-piece-span) - 1) * 2px) / var(--solo-piece-span)
+    ((var(--solo-tray-w) - 2 * var(--solo-tray-pad) - 22px) / 3 - 12px) / var(--preview-units),
+    (var(--solo-tray-h) - 12px) / var(--preview-units)
   )) !important;
-  --mini-cell-gap: 2px !important;
-  gap: 2px;
 }
 
 .solo-play-shell .piece-preview .mini-cell {
