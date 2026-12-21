@@ -87,7 +87,7 @@ export default function ShopThemeCard({
             >
               <Preview themeId={item.themeId} />
               {item.themeId === "theme_christmas" && (
-                <EventBadge>이벤트 한정 테마</EventBadge>
+                <EventBadge data-snow-exclude>이벤트 한정 테마</EventBadge>
               )}
               {(locked || reveal) && (
                 <Padlock

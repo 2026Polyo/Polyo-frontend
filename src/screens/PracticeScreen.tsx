@@ -20,6 +20,7 @@ import { createBoardFeedback, type BoardFeedback } from "../features/themes";
 import {
   CAT_THEME,
   CLASSIC_THEME,
+  getGameTheme,
   JELLY_THEME,
   MINECRAFT_THEME,
   NEON_THEME,
@@ -326,7 +327,7 @@ export default function PracticeScreen({
                   onClick={() => setThemePickerOpen(true)}
                   aria-haspopup="dialog"
                 >
-                  <span>{THEMES.find(({ id }) => id === themeId)?.name}</span>
+                  <span>{getGameTheme(themeId).name}</span>
                   <span aria-hidden="true">테마 선택하기</span>
                 </button>
               </div>
