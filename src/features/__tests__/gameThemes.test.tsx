@@ -15,7 +15,7 @@ import {
   PLACEMENT_PARTICLE_COUNT,
   uniqueFeedbackCells,
 } from "../themes/boardFeedback";
-import { ThemeScope } from "../../components/theme";
+import { ThemeFieldBackground, ThemeScope } from "../../components/theme";
 import { PieceShape } from "../../components/piece";
 import type { Board, PieceInstance } from "../../types";
 
@@ -59,9 +59,17 @@ describe("player-scoped game themes", () => {
     expect(getGameTheme("theme_classic").soundMode).toBe("legacy");
   });
 
-  it("uses a bundled space image", () => {
+  it("selects a mobile neon background at the board breakpoint with a desktop fallback", () => {
     const background = getGameTheme("theme_neon").background;
-    expect(background?.src).toContain("neon-space.jpg");
+    expect(background?.src).toContain("neon-space-desktop.webp");
+    expect(background?.mobileSrc).toContain("neon-space-mobile.webp");
+    const markup = renderToStaticMarkup(
+      <ThemeFieldBackground background={background!} />,
+    );
+    expect(markup).toContain('<picture');
+    expect(markup).toContain('media="(max-width: 720px)"');
+    expect(markup).toContain(`srcSet="${background?.mobileSrc}"`);
+    expect(markup).toContain(`src="${background?.src}"`);
   });
 
   it("isolates each player's theme and permits nested overrides", () => {

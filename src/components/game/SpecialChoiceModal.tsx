@@ -1,5 +1,6 @@
 import "../../styles/AugmentChoiceModal.css";
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
+import { useChoiceIntro } from "../../hooks/useChoiceIntro";
 import { PieceShape } from "../piece";
 import { SPECIAL_LABELS, SPECIAL_SUMMARIES } from "../../mocks/specials";
 import { createPieceInstance, pieceBounds } from "../../utils/pieceUtils";
@@ -11,18 +12,26 @@ interface SpecialChoiceModalProps {
 }
 
 function SpecialChoiceModal({ choices, onChoose }: SpecialChoiceModalProps) {
+  const { introStyle, cardProps } = useChoiceIntro(onChoose);
   const previews = useMemo(
     () =>
       choices.map((template) => ({
         template,
         preview: createPieceInstance(template),
+        bounds: pieceBounds(template),
       })),
     [choices],
+  );
+  // Size all three choices against the longest piece so one cell always has the same scale.
+  const choiceSpan = Math.max(
+    3,
+    ...previews.map(({ bounds }) => Math.max(bounds.rows, bounds.cols)),
   );
 
   return (
     <div
       className="augment-choice-backdrop"
+      style={introStyle}
       role="dialog"
       aria-modal="true"
       aria-labelledby="special-choice-title"
@@ -31,27 +40,24 @@ function SpecialChoiceModal({ choices, onChoose }: SpecialChoiceModalProps) {
         <div className="augment-choice-heading">
           <strong id="special-choice-title">블록 해금</strong>
         </div>
-        <div className="augment-choice-list">
-          {previews.map(({ template, preview }) => {
+        <div
+          className="augment-choice-list"
+          style={{ "--choice-span": choiceSpan } as CSSProperties}
+        >
+          {previews.map(({ template, preview, bounds }) => {
             const special = template.special as SpecialType | undefined;
-            const bounds = pieceBounds(preview);
-            const longestSide = Math.max(bounds.rows, bounds.cols);
-            const cellSize = Math.min(
-              20,
-              Math.floor((60 - (longestSide - 1) * 2) / longestSide),
-            );
             const label = special ? SPECIAL_LABELS[special] : "기본 블록";
             return (
               <button
                 aria-label={`${label}, ${bounds.cols}열 ${bounds.rows}행 ${preview.cells.length}칸 해금`}
                 className="augment-choice-card special-choice-card new"
                 key={preview.uid}
-                onClick={() => onChoose(template)}
+                {...cardProps(template)}
                 type="button"
               >
                 <span className="augment-choice-new">신규</span>
                 <span className="augment-choice-icon special-choice-shape">
-                  <PieceShape cellSize={cellSize} cellGap={2} piece={preview} />
+                  <PieceShape piece={preview} />
                 </span>
                 <span className="augment-choice-title">{label}</span>
                 <span className="augment-choice-summary">

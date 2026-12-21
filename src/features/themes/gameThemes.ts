@@ -1,5 +1,6 @@
 import { jellyTexture } from "./jellyTextures";
-import spaceImage from "../../asset/theme/neon-space.jpg";
+import spaceImage from "../../asset/theme/neon-space-desktop.webp";
+import mobileSpaceImage from "../../asset/theme/neon-space-mobile.webp";
 import catMeow from "../../asset/sound/cat/meow.mp3";
 import type { CSSProperties } from "react";
 import { MINECRAFT_MATERIALS } from "./minecraftMaterials";
@@ -38,6 +39,7 @@ export interface GameTheme {
   sounds: Readonly<Record<ThemeSoundEvent, ThemeSoundCue | null>>;
   background: {
     src: string;
+    mobileSrc?: string;
     // 원본의 주 피사체를 화면의 지정 지점에 고정한다. 모든 값은 백분율이다.
     focalPoint: { x: number; y: number };
     position: { x: number; y: number };
@@ -99,9 +101,11 @@ export const NEON_THEME: GameTheme = {
   },
   background: {
     src: spaceImage,
-    focalPoint: { x: 67, y: 39.5 },
+    mobileSrc: mobileSpaceImage,
+    // 기존 2560×1747 사진에서 필드 주변 1152px만 남긴 뒤에도 같은 구도를 유지한다.
+    focalPoint: { x: 42.03125, y: 40.023 },
     position: { x: 42, y: 40 },
-    height: 160,
+    height: (160 * 1152) / 1747,
   },
 };
 

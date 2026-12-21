@@ -5,8 +5,6 @@ import { getGameTheme, getThemeTileStyle } from "../../features/themes";
 import ThemeFieldBackground from "./ThemeFieldBackground";
 import type { CSSProperties } from "react";
 import MinecraftTile from "./MinecraftTile";
-import CatTile from "./CatTile";
-import { getCatConnections } from "../../features/themes";
 import CatDecorations from "./CatDecorations";
 import type { CatCell } from "../../features/themes";
 
@@ -60,22 +58,6 @@ export default function ThemePreview({ themeId }: { themeId: string }) {
                 : undefined
             }
           >
-            {cat && cell >= 0 && (
-              <CatTile
-                row={Math.floor(index / 8)}
-                col={index % 8}
-                joined={getCatConnections(
-                  (r, c) =>
-                    r >= 0 &&
-                    r < rows &&
-                    c >= 0 &&
-                    c < 8 &&
-                    cells[r * 8 + c] >= 0,
-                  Math.floor(index / 8),
-                  index % 8,
-                )}
-              />
-            )}
             {minecraft && cell >= 0 && (
               <MinecraftTile
                 color={["cyan", "lime", "amber", "violet", "pink"][cell]}

@@ -283,11 +283,6 @@ const CatSlamEffect = memo(function CatSlamEffect({
             </svg>
           </span>
           <span className="cat-slam-cell cat-slam-sticker" ref={sticker}>
-            <CatTile
-              color={stickerCell.color}
-              row={stickerCell.row}
-              col={stickerCell.col}
-            />
             <CatDecorations
               cells={STICKER_CELLS}
               rows={1}

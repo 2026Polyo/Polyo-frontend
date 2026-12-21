@@ -220,9 +220,9 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
     if (myTurn && !wasMyTurnRef.current) pulseTurnLabel("MY TURN");
     wasMyTurnRef.current = myTurn;
   }, [myTurn, pulseTurnLabel]);
-  // True from sending PLACE until the server answers, so a second drop cannot send a duplicate move.
-  const [placing, setPlacing] = useState(false);
-  const canMove = myTurn && !placing;
+  // Keep the submitted slot empty and prevent a duplicate drop until PLACE resolves.
+  const [placingId, setPlacingId] = useState<string | null>(null);
+  const canMove = myTurn && placingId === null;
   const myBoard = me?.board ?? EMPTY_BOARD;
   const availablePieces = useMemo(
     () =>
@@ -233,24 +233,25 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
   );
 
   useEffect(() => {
-    setPlacing(false);
+    setPlacingId(null);
   }, [game, match.message]);
 
   useEffect(() => {
-    if (!placing) return undefined;
+    if (placingId === null) return undefined;
     // Fallback for an answer that never changes state (e.g. the same error twice).
-    const timer = setTimeout(() => setPlacing(false), PLACE_TIMEOUT_MS);
+    const timer = setTimeout(() => setPlacingId(null), PLACE_TIMEOUT_MS);
     return () => clearTimeout(timer);
-  }, [placing]);
+  }, [placingId]);
 
   // usePieceSelection calls this on drop; the piece leaves the tray when the server's next state arrives.
   const clearSelectionRef = useRef<() => void>(() => undefined);
   const onPlace = useCallback(
     (piece: PieceInstance, row: number, col: number) => {
       audio.resume();
-      placedColorRef.current = piece.color;
-      setPlacing(true);
-      match.place(piece.uid, row, col);
+      if (match.place(piece.uid, row, col)) {
+        placedColorRef.current = piece.color;
+        setPlacingId(piece.uid);
+      }
       clearSelectionRef.current();
     },
     [audio, match],
@@ -667,7 +668,8 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
             onEmptySlotClick={selection.clearSelection}
             onPieceActivate={selection.handlePieceActivate}
             onPieceSelect={selection.handlePieceSelect}
-            // On the rival's turn my tray is disabled, so its highlight shows the block they hold.
+            placingId={placingId}
+            // The shared tray leaves the carried piece's slot empty for either player.
             selectedId={
               myTurn
                 ? (selectedPiece?.uid ?? null)

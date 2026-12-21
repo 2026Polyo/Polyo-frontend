@@ -11,6 +11,7 @@ import { getSavedItemState, type SavedItemState } from "./items";
 import { isValidSpecialPiece } from "../mocks/specials";
 import { cloneBoard } from "../utils/boardUtils";
 import { normalizeSpecialPieceGroups } from "./themes/specialAppearance";
+import { isNormalReplayLog, type NormalReplayLog } from "./normalReplay";
 import type {
   AugmentState,
   BonusTimeState,
@@ -41,6 +42,8 @@ export interface LoadedGame extends SavedItemState {
   specialPieces: PieceTemplate[];
   specialsGranted: number;
   tray: Tray;
+  /** 서버 검증용 기록. 기록 기능 전에 저장된 판에는 없다. */
+  replay: NormalReplayLog | null;
 }
 
 export interface CurrentGameSnapshot {
@@ -61,6 +64,7 @@ export interface CurrentGameSnapshot {
   specialsGranted: number;
   tray: Tray;
   undoSnapshot: UndoSnapshot | null;
+  replay?: NormalReplayLog | null;
 }
 
 function toStringArray(value: unknown): string[] {
@@ -149,6 +153,7 @@ export function loadSavedGame(): LoadedGame | null {
         ? Math.max(0, savedGame.specialsGranted as number)
         : 0,
       tray: savedGame.tray as Tray,
+      replay: isNormalReplayLog(savedGame.replay) ? savedGame.replay : null,
       ...getSavedItemState(savedGame, { isValidBoard, isValidTray }),
     };
   } catch {
@@ -182,6 +187,7 @@ export function saveCurrentGame({
   specialsGranted,
   tray,
   undoSnapshot,
+  replay,
 }: CurrentGameSnapshot): void {
   if (gameMode !== "normal") return;
   try {
@@ -208,6 +214,7 @@ export function saveCurrentGame({
         specialsGranted,
         tray,
         undoSnapshot,
+        replay: replay ?? null,
       }),
     );
   } catch {

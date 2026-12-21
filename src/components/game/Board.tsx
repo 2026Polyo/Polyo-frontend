@@ -9,6 +9,7 @@ import type {
   SpecialPieceGroups,
 } from "../../types";
 import { getThemeTileStyle, type BoardFeedback } from "../../features/themes";
+import { pieceSprite, usePieceSheet } from "../../features/themes/pieceSprites";
 import {
   useGameTheme,
   BoardEffects,
@@ -16,17 +17,15 @@ import {
   JellyBoardEffects,
   MinecraftTile,
   MinecraftBoardEffects,
-  CatTile,
   CatDecorations,
   CatBoardEffects,
   CatPawDefinition,
 } from "../theme";
 import {
   JELLY_LANDING_MS,
-  getCatConnections,
   type CatCell,
 } from "../../features/themes";
-import { catConnectionGroup, getSpecialAppearance } from "../../features/themes";
+import { getSpecialAppearance } from "../../features/themes";
 import { SPECIAL_LABELS } from "../../mocks/specials";
 const EMPTY_SPECIAL_GROUPS: SpecialPieceGroups = {};
 
@@ -59,7 +58,7 @@ interface BoardCellProps {
   isClearing: boolean;
   isPreviewClearing: boolean;
   placedId?: number;
-  catConnections?: string;
+  neonSheet?: string;
   handlers: React.RefObject<CellHandlers>;
 }
 
@@ -72,7 +71,7 @@ const BoardCell = memo(function BoardCell({
   isClearing,
   isPreviewClearing,
   placedId,
-  catConnections,
+  neonSheet,
   handlers,
 }: BoardCellProps) {
   const theme = useGameTheme();
@@ -82,6 +81,9 @@ const BoardCell = memo(function BoardCell({
   const filledColor = cell ?? previewColor;
   const isPlaced = placedId !== undefined;
   const jellyLanding = theme.tileStyle === "jelly" && isPlaced && !isClearing;
+  const neonSprite = neonSheet && cell && !isPreview && !isClearing
+    ? pieceSprite(neonSheet, cell)
+    : undefined;
 
   return (
     <button
@@ -91,8 +93,9 @@ const BoardCell = memo(function BoardCell({
       data-cell-key={`${row}-${col}`}
       data-filled={Boolean(filledColor)}
       data-jelly-placed={jellyLanding || undefined}
+      data-piece-sprite={neonSprite ? "neon" : undefined}
       data-special={special}
-      style={getThemeTileStyle(theme, renderedColor)}
+      style={neonSprite ?? getThemeTileStyle(theme, renderedColor)}
       onClick={() => handlers.current.onCellClick(row, col)}
       onPointerEnter={(event) => {
         if (event.pointerType !== "touch") {
@@ -106,15 +109,6 @@ const BoardCell = memo(function BoardCell({
       onBlur={() => handlers.current.onCellLeave()}
       type="button"
     >
-      {theme.tileStyle === "cat" && (
-        <CatTile
-          row={row}
-          col={col}
-          color={renderedColor}
-          filled={Boolean(filledColor)}
-          joined={catConnections}
-        />
-      )}
       {theme.tileStyle === "jelly" && filledColor && (
         <span
           key={placedId ?? "rest"}
@@ -154,6 +148,7 @@ function Board({
   selectedPiece,
 }: BoardProps) {
   const theme = useGameTheme();
+  const neonSheet = usePieceSheet(theme.tileStyle === "neon" ? theme.id : undefined);
   const catPawId = useId();
   // Retain stable cell props while using the handlers from the latest game state.
   const handlers = useRef({ onCellClick, onCellEnter, onCellLeave });
@@ -183,9 +178,16 @@ function Board({
         : [],
     [board, clearingCells, theme.tileStyle],
   );
-  const isCatFilled = (row: number, col: number) => Boolean(board[row]?.[col]);
-  const isCatRemaining = (row: number, col: number) =>
-    isCatFilled(row, col) && !clearingCells.has(`${row}-${col}`);
+  const catPreview = useMemo(() => {
+    if (theme.tileStyle !== "cat" || !selectedPiece || !previewCells.size) return;
+    return {
+      color: selectedPiece.color,
+      cells: [...previewCells].map((key): CatCell => {
+        const [row, col] = key.split("-").map(Number);
+        return [row, col];
+      }),
+    };
+  }, [theme.tileStyle, selectedPiece, previewCells]);
   const catClearPreview = useMemo(() => {
     if (theme.tileStyle !== "cat") return [];
     return [...previewClearingCells]
@@ -210,32 +212,13 @@ function Board({
             const previewColor = isPreview
               ? (selectedPiece?.color ?? null)
               : null;
-            let catConnections: string | undefined;
-            if (theme.tileStyle === "cat") {
-              const connectionGroup = catConnectionGroup(
-                board,
-                specialPieceGroups,
-                rowIndex,
-                colIndex,
-              );
-              catConnections = getCatConnections(
-                isPreview && selectedPiece
-                  ? (r, c) => previewCells.has(`${r}-${c}`)
-                  : (r, c) =>
-                      (isClearing ? isCatFilled(r, c) : isCatRemaining(r, c)) &&
-                      connectionGroup ===
-                        catConnectionGroup(board, specialPieceGroups, r, c),
-                rowIndex,
-                colIndex,
-              );
-            }
-
             return (
               <BoardCell
                 key={key}
                 row={rowIndex}
                 col={colIndex}
                 cell={cell}
+                neonSheet={neonSheet}
                 previewColor={previewColor}
                 isPreview={isPreview}
                 isClearing={isClearing}
@@ -243,7 +226,6 @@ function Board({
                 placedId={
                   cell && placedCells?.has(key) ? feedback?.id : undefined
                 }
-                catConnections={catConnections}
                 handlers={handlers}
               />
             );
@@ -275,6 +257,7 @@ function Board({
         {theme.tileStyle === "cat" && (
           <CatDecorations
             cells={catCells}
+            preview={catPreview}
             rows={8}
             cols={8}
             board={board}

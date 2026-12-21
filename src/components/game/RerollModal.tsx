@@ -1,4 +1,5 @@
 import { createStream } from "../../features/normalEngine";
+import { REROLL_CANDIDATE_COUNT, type RerollSelection } from "../../features/normalReplay";
 import { useMemo, useState } from "react";
 import "../../styles/RerollModal.css";
 import { PieceShape } from "../piece";
@@ -10,20 +11,22 @@ import {
 } from "../../utils/tray";
 import type { Board, PieceInstance, PieceTemplate, Tray } from "../../types";
 
-const CANDIDATE_COUNT = 3;
-
 interface RerollModalProps {
   board: Board;
+  /** Combo-correction bias toward smaller pieces for random replacements. */
+  bias: number;
   deckPieces: PieceTemplate[];
   level: number;
   rngState: number;
-  onApply: (tray: Tray, rngState: number) => void;
+  /** selection은 서버 검증 기록에 남길 선택(고른 칸, 칸마다 고른 후보 번호). */
+  onApply: (tray: Tray, rngState: number, selection: RerollSelection) => void;
   onCancel: () => void;
   tray: Tray;
 }
 
 function RerollModal({
   board,
+  bias,
   deckPieces,
   level,
   rngState,
@@ -53,6 +56,7 @@ function RerollModal({
     Record<number, PieceInstance>
   >({});
   const [options, setOptions] = useState<PieceInstance[]>([]);
+  const [picks, setPicks] = useState<number[]>([]);
 
   function toggleSlot(slotIndex: number) {
     setSelectedSlots((current) => {
@@ -66,19 +70,24 @@ function RerollModal({
   function nextOptions(): PieceInstance[] {
     return mode === "deck"
       ? deckPieceInstances(deckPieces, rng.random)
-      : rerollCandidates(CANDIDATE_COUNT, deckPieces, rng.random);
+      : rerollCandidates(REROLL_CANDIDATE_COUNT, deckPieces, rng.random, bias);
   }
 
   function confirmSelection() {
     if (selectedSlots.length !== count) return;
 
     if (mode === "random") {
-      onApply(rerollSlots(board, tray, selectedSlots, deckPieces, rng.random), rng.state());
+      onApply(
+        rerollSlots(board, tray, selectedSlots, deckPieces, rng.random, bias),
+        rng.state(),
+        { slots: selectedSlots, picks: [] },
+      );
       return;
     }
 
     setChooseIndex(0);
     setReplacements({});
+    setPicks([]);
     setOptions(nextOptions());
     setStep("choose");
   }
@@ -86,6 +95,7 @@ function RerollModal({
   function pickReplacement(piece: PieceInstance) {
     const slotIndex = selectedSlots[chooseIndex];
     const nextReplacements = { ...replacements, [slotIndex]: piece };
+    const nextPicks = [...picks, options.indexOf(piece)];
     const nextIndex = chooseIndex + 1;
 
     if (nextIndex >= selectedSlots.length) {
@@ -94,11 +104,13 @@ function RerollModal({
           nextReplacements[index] ? nextReplacements[index] : p,
         ) as Tray,
         rng.state(),
+        { slots: selectedSlots, picks: nextPicks },
       );
       return;
     }
 
     setReplacements(nextReplacements);
+    setPicks(nextPicks);
     setChooseIndex(nextIndex);
     setOptions(nextOptions());
   }

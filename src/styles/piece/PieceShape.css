@@ -1,7 +1,28 @@
 .mini-grid {
+  --mini-cell-gap: calc(var(--mini-cell-size) / 12);
+  --preview-span: max(var(--piece-span, 5), 3);
+  --preview-units: calc(var(--preview-span) + (var(--preview-span) - 1) / 12);
   display: grid;
   gap: var(--mini-cell-gap, 2px);
   place-content: center;
+}
+
+/* A 64px face is centred in each 128px frame, including its glow. */
+.board-cell[data-piece-sprite="neon"],
+.mini-grid:is([data-piece-sprite="classic"], [data-piece-sprite="neon"]) .mini-cell[data-filled="true"] {
+  position: relative;
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.board-cell[data-piece-sprite="neon"]::before,
+.mini-grid:is([data-piece-sprite="classic"], [data-piece-sprite="neon"]) .mini-cell[data-filled="true"]::before {
+  content: "";
+  position: absolute;
+  inset: -50%;
+  background: var(--piece-sheet) var(--piece-position) / 600% 300% no-repeat;
+  pointer-events: none;
 }
 
 .mini-cell {

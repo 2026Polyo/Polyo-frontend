@@ -241,14 +241,11 @@
 .match-shell .piece-preview .mini-grid {
   /* Each piece is sized to its own span (longest side, at least 3 cells) so it fills its slot:
      the biggest cell for which span cells + (span - 1) gaps fit the slot both ways. */
-  --match-piece-span: max(var(--piece-span, 5), 3);
   --mini-cell-size: max(8px, min(
     var(--match-cell-max),
-    (100cqw - (var(--match-piece-span) - 1) * 2px) / var(--match-piece-span),
-    (100cqh - (var(--match-piece-span) - 1) * 2px) / var(--match-piece-span)
+    100cqw / var(--preview-units),
+    100cqh / var(--preview-units)
   )) !important;
-  --mini-cell-gap: 2px !important;
-  gap: 2px;
 }
 
 .match-shell .piece-preview .mini-cell {
@@ -260,15 +257,8 @@
   opacity: 0.6;
 }
 
-/* On the rival's turn the tray is disabled; the highlighted slot is the block they are holding.
-   The block itself has been lifted out (see .match-rival-held), so only its outline stays behind. */
-.match-shell .tray .piece-preview.selected:disabled {
-  box-shadow: inset 0 0 0 2px var(--blue-300);
-  opacity: 1;
-}
-
-.match-shell .tray .piece-preview.selected:disabled .mini-grid {
-  opacity: 0.3;
+.match-arena:has(.match-rival-held) .tray .piece-preview.selected .mini-grid {
+  visibility: hidden;
 }
 
 /* ---------- The rival's carried block ----------

@@ -2,13 +2,13 @@ import { memo } from "react";
 import { colorClass } from "../../mocks/gameData";
 import { pieceBounds } from "../../utils/pieceUtils";
 import type { PieceInstance } from "../../types";
-import { useGameTheme, MinecraftTile, CatTile, CatDecorations } from "../theme";
+import { useGameTheme, MinecraftTile, CatDecorations } from "../theme";
 import {
   getThemeTileStyle,
-  getCatConnections,
   getSpecialAppearance,
 } from "../../features/themes";
 import { SPECIAL_LABELS, SPECIAL_SUMMARIES } from "../../mocks/specials";
+import { pieceSprite, usePieceSheet } from "../../features/themes/pieceSprites";
 
 interface PieceShapeProps {
   piece: PieceInstance;
@@ -20,17 +20,20 @@ interface PieceShapeProps {
 function PieceShape({
   piece,
   cellSize = 26,
-  cellGap = 3,
+  cellGap,
   className = "",
 }: PieceShapeProps) {
   const theme = useGameTheme();
   const bounds = pieceBounds(piece);
+  const sheet = usePieceSheet(theme.tileStyle === "cat" ? undefined : theme.id);
+  const sprite = sheet ? pieceSprite(sheet, piece.color) : undefined;
   const filledColorClass = colorClass[piece.color] || colorClass["cyan"];
 
   return (
     <span
       className={`mini-grid ${className}`}
       data-game-theme={theme.id}
+      data-piece-sprite={sprite ? theme.tileStyle : undefined}
       title={
         getSpecialAppearance(piece.color)
           ? `${SPECIAL_LABELS[getSpecialAppearance(piece.color)!]}: ${SPECIAL_SUMMARIES[getSpecialAppearance(piece.color)!]}`
@@ -40,7 +43,8 @@ function PieceShape({
         {
           gridTemplateColumns: `repeat(${bounds.cols}, var(--mini-cell-size))`,
           gridTemplateRows: `repeat(${bounds.rows}, var(--mini-cell-size))`,
-          "--mini-cell-gap": `${cellGap}px`,
+          ...sprite,
+          "--mini-cell-gap": cellGap === undefined ? undefined : `${cellGap}px`,
           "--mini-cell-size": `${cellSize}px`,
           "--piece-span": Math.max(bounds.cols, bounds.rows),
         } as React.CSSProperties
@@ -62,19 +66,6 @@ function PieceShape({
             style={filled ? getThemeTileStyle(theme, piece.color) : undefined}
             key={`${row}-${col}`}
           >
-            {filled && theme.tileStyle === "cat" && (
-              <CatTile
-                row={row}
-                col={col}
-                color={piece.color}
-                joined={getCatConnections(
-                  (r, c) =>
-                    piece.cells.some(([pr, pc]) => pr === r && pc === c),
-                  row,
-                  col,
-                )}
-              />
-            )}
             {filled && theme.tileStyle === "jelly" && (
               <span
                 className="jelly-tile-face"
