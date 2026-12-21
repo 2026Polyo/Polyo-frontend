@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { completionId } from "../api/scores";
 import {
-  AUGMENT_CHOICE_DELAY_MS,
+  CHOICE_INTRO_MS,
   CLEAR_HIGHLIGHT_MS,
   CLEAR_LABEL_PULSE_MS,
   MAX_SNAP_DISTANCE,
@@ -29,6 +29,7 @@ import {
 } from "../features/bonusTime";
 import { CLEAR_TIER_LABEL, getClearTier } from "../features/clearFeedback";
 import { GHOST_AUGMENT_INTERVAL } from "../features/ghosts";
+import { specialFromId } from "../features/blockUnlockSync";
 import { resolvePlacement } from "../features/resolvePlacement";
 import {
   clearSavedGame,
@@ -48,13 +49,32 @@ import {
   getPlacementDistanceSquared,
   hasMove,
 } from "../utils/placement";
-import { advanceClock, rewardChoices, playTurn, startNormal } from "../features/normalEngine";
+import {
+  advanceClock,
+  playTurn,
+  revalidateRestoredTray,
+  rewardChoices,
+} from "../features/normalEngine";
+import {
+  applyNormalAction,
+  findReplayMismatch,
+  replayNormalGame,
+  SPECIAL_CHOICE_COUNT,
+  specialChoicesOf,
+  startReplay,
+  type NormalAction,
+  type NormalActionInput,
+  type NormalReplayLog,
+  type NormalReplayState,
+} from "../features/normalReplay";
 import {
   getMyBestScores,
   saveGameScore,
   creditApi,
   CreditApiError,
+  startNormalGame,
   type HardGame,
+  type NormalGameStart,
 } from "../api";
 import {
   createGameRewardSession,
@@ -95,7 +115,6 @@ import type {
 } from "../types";
 import type { Dispatch, SetStateAction } from "react";
 
-const SPECIAL_CHOICE_COUNT = 3;
 const HARD_SCORE_MULTIPLIER = 2;
 const HARD_COMBO_MULTIPLIER = 2;
 
@@ -131,6 +150,11 @@ export function useGameSession(
   onScoreSaved?: () => void,
 ) {
   const [initialGame] = useState(loadSavedGame);
+  // 서버 검증용 일반모드 기록과 그 기록을 다시 실행한 상태. 하드모드나 기록 없이 저장된 판에서는 null.
+  const replayRef = useRef<{
+    log: NormalReplayLog;
+    state: NormalReplayState;
+  } | null>(null);
   const [gameMode, setGameMode] = useState<GameMode>(
     () => initialGame?.gameMode ?? "normal",
   );
@@ -141,6 +165,8 @@ export function useGameSession(
   );
   const bonusTimeRef = useRef(bonusTime);
   const bonusTickRef = useRef<number | null>(null);
+  // Set when bonus time hands back the regular tray, until it is checked against the board.
+  const restoredTrayCheckRef = useRef(false);
   const [hardTimeRemainingMs, setHardTimeRemainingMs] = useState(0);
   const [hardTimeLimitMs, setHardTimeLimitMs] = useState(0);
   const hardTimeRef = useRef(0);
@@ -154,6 +180,26 @@ export function useGameSession(
   function updateBonusTime(next: BonusTimeState) {
     bonusTimeRef.current = next;
     setBonusTime(next);
+  }
+
+  // 상태를 바꾸기 전에 불러야 한다. bonusMs는 이 순간의 보너스 타임 남은 시간이다.
+  function recordAction(input: NormalActionInput) {
+    const replay = replayRef.current;
+    if (!replay) return;
+    const remaining = bonusTimeRef.current.remainingMs;
+    const action = { ...input, bonusMs: remaining > 0 ? remaining : 0 } as NormalAction;
+    const state = applyNormalAction(replay.state, action);
+    if (!state) {
+      // 화면 규칙과 검증 규칙이 어긋났다. 이 판은 검증할 수 없으므로 기록을 멈춘다.
+      if (import.meta.env.DEV)
+        console.error("일반모드 검증 기록이 화면과 어긋났습니다.", action);
+      replayRef.current = null;
+      return;
+    }
+    replayRef.current = {
+      log: { ...replay.log, actions: [...replay.log.actions, action] },
+      state,
+    };
   }
 
   function updateHardTime(next: number) {
@@ -308,8 +354,19 @@ export function useGameSession(
   const availablePieces = tray.filter((p): p is PieceInstance => p !== null);
   const isClearing = clearingCells.size > 0;
   const isPlaying = gamePhase === "playing";
+  const bonusActive = gameMode === "normal" && bonusTime.remainingMs > 0;
+  const specialDue =
+    Math.floor(getTotalAugmentLevels(augmentState) / GHOST_AUGMENT_INTERVAL) >
+    specialsGranted;
+  // Lock placement even while a clear effect is still playing. A final earned
+  // special reward can still be claimed at the augment cap.
+  const choiceDue =
+    isPlaying &&
+    gameMode === "normal" &&
+    shouldOfferAugmentChoice(augmentState, score, bonusActive) &&
+    (specialDue || !isAugmentLimitReached(augmentState));
   const selectionBlocked =
-    augmentChoiceOpen || Boolean(rewardPiece) || Boolean(specialChoices);
+    choiceDue || augmentChoiceOpen || Boolean(rewardPiece) || Boolean(specialChoices);
 
   const {
     anchorCell,
@@ -430,6 +487,7 @@ export function useGameSession(
     setScore,
     setTray,
     tray,
+    onAction: recordAction,
   });
 
   const noMovesLeft =
@@ -451,7 +509,6 @@ export function useGameSession(
       !hardGame.current?.finished
     );
 
-  const bonusActive = gameMode === "normal" && bonusTime.remainingMs > 0;
   // Bonus time keeps running while cleared lines animate; only gameplay pauses stop its clock.
   const bonusPaused =
     !isPlaying ||
@@ -494,10 +551,28 @@ export function useGameSession(
     if (previous === null || current.remainingMs <= 0) return false;
     const tick = advanceClock(current, now - previous);
     updateBonusTime(tick.bonusTime);
-    if (tick.restoredTray) setTray(tick.restoredTray);
+    if (tick.restoredTray) {
+      restoredTrayCheckRef.current = true;
+      setTray(tick.restoredTray);
+    }
     if (tick.expired) clearSelection();
     return tick.expired;
   }
+
+  // The regular tray was solvable when it was drawn, but bonus placements changed the board
+  // since. Recheck it once the board has settled (not mid-clear) and reroll it if stuck.
+  useEffect(() => {
+    if (!restoredTrayCheckRef.current || clearingCells.size) return;
+    restoredTrayCheckRef.current = false;
+    const revalidated = revalidateRestoredTray(
+      board, tray, deckPieces, augmentState, rngState,
+    );
+    if (!revalidated) return;
+    setTray(revalidated.tray);
+    setRngState(revalidated.rngState);
+    // Only the restore flag and the settled board decide when this runs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tray, clearingCells]);
 
   useEffect(() => {
     if (bonusPaused || bonusTime.remainingMs <= 0) {
@@ -545,7 +620,27 @@ export function useGameSession(
       specialsGranted,
       tray,
       undoSnapshot,
+      replay: replayRef.current?.log ?? null,
     });
+    const replay = replayRef.current;
+    // 개발 중에는 화면 상태와 검증 기록을 다시 실행한 상태가 같은지 확인한다.
+    // 보너스 타임 중에는 시계가 다음 동작 때 반영되므로 비교하지 않는다.
+    if (
+      import.meta.env.DEV &&
+      gameMode === "normal" &&
+      replay &&
+      !gravityAnimating &&
+      bonusTime.remainingMs <= 0 &&
+      replay.state.bonusTime.remainingMs <= 0
+    ) {
+      const mismatch = findReplayMismatch(replay.state, {
+        board, tray, score, rngState, itemSlots, augmentState,
+        specialsGranted, deck, specialPieces,
+        bombCells, boostCells, ghostCells, goldenCells,
+      });
+      if (mismatch.length)
+        console.error("일반모드 검증 기록과 화면 상태가 다릅니다:", mismatch);
+    }
   }, [
     gameMode,
     rngState,
@@ -617,8 +712,7 @@ export function useGameSession(
 
   useEffect(() => {
     if (
-      gameMode !== "normal" ||
-      !isPlaying ||
+      !choiceDue ||
       gameOver ||
       isClearing ||
       augmentChoiceOpen ||
@@ -626,38 +720,31 @@ export function useGameSession(
       specialChoices
     )
       return;
-    if (!shouldOfferAugmentChoice(augmentState, score, bonusActive)) return;
-    const specialDue =
-      Math.floor(getTotalAugmentLevels(augmentState) / GHOST_AUGMENT_INTERVAL) >
-      specialsGranted;
-    // Growth cap: past the total augment budget, only a special reward already earned
-    // by the last augments is still handed out; otherwise no choice window opens.
-    if (!specialDue && isAugmentLimitReached(augmentState)) return;
-    clearSelection();
+    // Overlap the intro with the tail of long clears, keeping the original
+    // selection time of max(remaining clear effect, intro duration).
     const effectRemainingMs =
       clearEffectEndsAtRef.current - performance.now();
     const timer = setTimeout(() => {
       if (bonusTimeRef.current.remainingMs > 0) return;
       if (specialDue) {
+        // 기록 중인 판은 서버와 같은 후보를 보도록 검증 상태에서 후보를 만든다.
         setSpecialChoices(
-          rewardChoices(SPECIAL_CHOICE_COUNT, unlockedBlocks, rngState, specialsGranted),
+          replayRef.current
+            ? specialChoicesOf(replayRef.current.state)
+            : rewardChoices(SPECIAL_CHOICE_COUNT, unlockedBlocks, rngState, specialsGranted),
         );
       } else {
         setAugmentChoiceOpen(true);
       }
-    }, Math.max(AUGMENT_CHOICE_DELAY_MS, effectRemainingMs));
+    }, Math.max(0, effectRemainingMs - CHOICE_INTRO_MS));
     return () => clearTimeout(timer);
   }, [
-    bonusActive,
+    choiceDue,
     augmentChoiceOpen,
-    augmentState,
-    clearSelection,
     gameOver,
-    gameMode,
     isClearing,
-    isPlaying,
     rewardPiece,
-    score,
+    specialDue,
     specialChoices,
     specialsGranted,
     rngState,
@@ -684,6 +771,7 @@ export function useGameSession(
     resetHardTimeLimit(0);
     hardTickRef.current = null;
     bonusTickRef.current = null;
+    restoredTrayCheckRef.current = false;
     setBoard(cloneBoard(EMPTY_BOARD));
     setSpecialPieceGroups({});
     setSpecialPieces([]);
@@ -704,23 +792,36 @@ export function useGameSession(
     comboStep.reset();
   }
 
+  // 하드모드는 서버가 준 트레이로, 일반모드는 서버가 발급한 시드와 시작 정보로 시작한다.
   function resetGame(
     deckIds: string[],
     carriedSpecials: PieceTemplate[],
-    serverTray?: Tray,
+    origin: { hardTray: Tray } | { normal: NormalGameStart },
   ) {
     clearGameState();
     setSpecialPieces(carriedSpecials);
-    const initial = serverTray
-      ? { tray: serverTray, rngState: 0 }
-      : startNormal(crypto.getRandomValues(new Uint32Array(1))[0], [
-          ...getDeckPieces(deckIds), ...carriedSpecials,
-        ]);
-    setTray(initial.tray);
-    setRngState(initial.rngState);
+    if ("hardTray" in origin) {
+      replayRef.current = null;
+      setTray(origin.hardTray);
+      setRngState(0);
+      return;
+    }
+    const { normal } = origin;
+    replayRef.current = startReplay(
+      {
+        seed: normal.seed,
+        deck: [...deckIds],
+        specials: carriedSpecials,
+        unlocked: [...normal.unlocked],
+      },
+      normal.gameId,
+    );
+    setTray(replayRef.current.state.tray);
+    setRngState(replayRef.current.state.rngState);
   }
 
   function resetHardGame() {
+    replayRef.current = null;
     hardGame.current = null;
     setRewardSession(undefined);
     hardRequest.reset();
@@ -745,24 +846,27 @@ export function useGameSession(
     }) as Tray;
   }
 
-  function openGame(mode: GameMode, server?: HardGame) {
-    const initialTray = server && serverTray(server);
+  function openGame(
+    start: { mode: "hard"; server: HardGame } | { mode: "normal"; normal: NormalGameStart },
+  ) {
+    // 로컬 보관함의 좌표 대신 서버가 확인한 ID로 블록 모양을 복원한다.
+    const carried = start.mode === "normal" ? start.normal.specials.map((id) => {
+      const piece = specialFromId(id);
+      if (!piece) throw new Error("지원하지 않는 특수블록입니다.");
+      return piece;
+    }) : [];
     setStartFlow(null);
-    if (mode === "normal" && !canStartNewGame) {
-      navigate("/deck");
-      return;
-    }
-
-    setGameMode(mode);
+    setGameMode(start.mode);
     scoreSavedRef.current = false;
     const gameDeck =
-      mode === "hard" ? PIECES.map((piece) => piece.id) : selectedBaseDeck;
+      start.mode === "hard" ? PIECES.map((piece) => piece.id) : start.normal.deck;
     setDeck(gameDeck);
-    resetGame(
-      gameDeck,
-      mode === "hard" ? [] : getLoadoutPieces(specialStash, loadoutIds),
-      initialTray,
-    );
+    if (start.mode === "hard") {
+      resetGame(gameDeck, [], { hardTray: serverTray(start.server) });
+    } else {
+      resetGame(gameDeck, carried, { normal: start.normal });
+    }
+    const server = start.mode === "hard" ? start.server : undefined;
     if (server) {
       applyHardClock(server);
       setRewardSession(
@@ -783,12 +887,25 @@ export function useGameSession(
     if (mode === "hard") {
       hardRequest.run(
         creditApi.startHardGame,
-        (server) => openGame("hard", server),
+        (server) => openGame({ mode: "hard", server }),
         "하드모드를 시작하지 못했습니다. 다시 시도해 주세요.",
       );
     } else {
       resetHardGame();
-      openGame(mode);
+      if (!canStartNewGame) {
+        setStartFlow(null);
+        navigate("/deck");
+        return;
+      }
+      // 서버가 시드를 발급하고 덱이 계정에 해금된 블록인지 확인한 뒤에 시작한다.
+      const specials = getLoadoutPieces(specialStash, loadoutIds).map(
+        (piece) => piece.id,
+      );
+      hardRequest.run(
+        () => startNormalGame(selectedBaseDeck, specials),
+        (normal) => openGame({ mode: "normal", normal }),
+        "일반모드를 시작하지 못했습니다. 다시 시도해 주세요.",
+      );
     }
   }
 
@@ -830,6 +947,11 @@ export function useGameSession(
     setSpecialsGranted(saved.specialsGranted);
     updateBonusTime(saved.bonusTime);
     restoreItems(saved);
+    const replayed = saved.replay ? replayNormalGame(saved.replay) : null;
+    replayRef.current =
+      saved.replay && replayed?.ok
+        ? { log: saved.replay, state: replayed.state }
+        : null;
     pendingContinueRef.current = null;
     setStartFlow(null);
     setBoardFeedback(null);
@@ -898,6 +1020,7 @@ export function useGameSession(
       const slot = tray.findIndex((entry) => entry?.uid === piece.uid);
       const move = { moveNumber: server.moveNumber, slot, row, col };
       audio.resume();
+      clearSelection();
       hardRequest.run(
         () => creditApi.placeHardPiece(server.gameId, move),
         (next) => {
@@ -909,10 +1032,10 @@ export function useGameSession(
             applyPlacement(piece, row, col, next, nextTray);
           } else {
             applyHardClock(next);
-            clearSelection();
           }
         },
         "블록 배치 결과를 확인하지 못했습니다.",
+        piece.uid,
       );
       return;
     }
@@ -936,13 +1059,15 @@ export function useGameSession(
     audio.resume();
     audio.play("placement", { color: piece.color });
 
+    const slot = tray.findIndex((p) => p?.uid === piece.uid);
     const turn = playTurn({
       board, bombCells, boostCells, ghostCells, goldenCells, augmentState,
       tray, deck: deckPieces, bonusTime: bonusTimeRef.current, score,
       itemSlots, rngState, scoreMultiplier, comboMultiplier,
-    }, { slot: tray.findIndex(p => p?.uid === piece.uid), row, col },
+    }, { slot, row, col },
     server && confirmedTray ? { score: server.score, tray: confirmedTray } : undefined);
     if (!turn) return;
+    if (!server) recordAction({ type: "place", slot, row, col });
     const { outcome, state: next } = turn;
     const feedback = createBoardFeedback(
       ++feedbackSequence.current,
@@ -1037,11 +1162,16 @@ export function useGameSession(
   }
 
   function handleAugmentChoose(augmentId: AugmentId) {
+    recordAction({ type: "augment", id: augmentId });
     setAugmentState((current) => chooseAugment(current, augmentId, score));
     setAugmentChoiceOpen(false);
   }
 
   function handleSpecialChoose(template: PieceTemplate) {
+    recordAction({
+      type: "special",
+      index: specialChoices?.indexOf(template) ?? -1,
+    });
     if (template.special) {
       setSpecialPieces((current) => [...current, template]);
       addSpecialToStash(template);
@@ -1146,6 +1276,7 @@ export function useGameSession(
         },
       },
       tray: {
+        selectionBlocked,
         clearSelection,
         handlePieceSelect,
         handlePieceActivate,

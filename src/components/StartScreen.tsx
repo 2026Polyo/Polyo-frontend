@@ -316,7 +316,7 @@ function StartScreen({
               </button>
             </div>
             {hardRequest?.pending && !hardRequest.error && (
-              <p role="status">하드모드를 시작하는 중입니다.</p>
+              <p role="status">게임을 시작하는 중입니다.</p>
             )}
             {hardRequest?.error && (
               <ErrorMessage error={hardRequest.error} />

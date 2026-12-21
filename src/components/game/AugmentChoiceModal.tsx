@@ -9,6 +9,7 @@ import {
   AUGMENT_TYPE_LABEL,
 } from "../../mocks/augmentData";
 import { augmentChoices } from "../../features/normalEngine";
+import { useChoiceIntro } from "../../hooks/useChoiceIntro";
 import type { AugmentDetail, AugmentId, AugmentState } from "../../types";
 
 interface AugmentChoiceModalProps {
@@ -28,10 +29,12 @@ export function AugmentChoiceModal({
   const [choices] = useState<AugmentDetail[]>(() =>
     augmentChoices(augmentState, rngState),
   );
+  const { introStyle, cardProps } = useChoiceIntro(onChoose);
 
   return (
     <div
       className="augment-choice-backdrop"
+      style={introStyle}
       role="dialog"
       aria-modal="true"
       aria-labelledby="augment-choice-title"
@@ -51,7 +54,7 @@ export function AugmentChoiceModal({
                 aria-label={`${label} ${nextLevel}레벨 선택: ${getAugmentEffectText(id, nextLevel)}`}
                 className={`augment-choice-card ${isNewAugment ? "new" : ""}`}
                 key={id}
-                onClick={() => onChoose(id)}
+                {...cardProps(id)}
                 type="button"
               >
                 {isNewAugment && (
@@ -61,7 +64,7 @@ export function AugmentChoiceModal({
                   {AUGMENT_TYPE_LABEL[type]}
                 </span>
                 <span className="augment-choice-icon">
-                  <Icon size={48} aria-hidden="true" />
+                  <Icon size="50%" aria-hidden="true" />
                 </span>
                 <span className="augment-choice-title">
                   {label} {nextLevel > 1 ? `${nextLevel}레벨` : ""}

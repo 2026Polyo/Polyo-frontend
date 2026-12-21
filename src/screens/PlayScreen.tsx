@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Layers, Undo2 } from "lucide-react";
 import { GAME_OVER_PANEL_DELAY_MS } from "../constants/config";
+import { getComboCorrectionBias } from "../features/augments";
 import { BONUS_DURATION_MS } from "../features/bonusTime";
 import {
   AugmentChoiceModal,
@@ -37,6 +38,7 @@ import type { CSSProperties, Dispatch, RefObject, SetStateAction } from "react";
 import type { UsePieceSelectionResult } from "../hooks/usePieceSelection";
 import type { HardGameRequest } from "../hooks/useHardGameRequest";
 import type { GameRewardSession } from "../features/gameReward";
+import type { RerollSelection } from "../features/normalReplay";
 import GameRewardStatus from "../components/GameRewardStatus";
 import ErrorMessage from "../components/ErrorMessage";
 import { ThemeScope } from "../components/theme";
@@ -101,7 +103,7 @@ interface PlayScreenProps {
     rerollModalSlot: number | null;
     specialChoices: PieceTemplate[] | null;
     rngState: number;
-    applyReroll: (tray: Tray, rngState: number) => void;
+    applyReroll: (tray: Tray, rngState: number, selection: RerollSelection) => void;
     cancelReroll: () => void;
   };
   settings: {
@@ -112,6 +114,7 @@ interface PlayScreenProps {
     onToggle: () => void;
   };
   tray: {
+    selectionBlocked: boolean;
     clearSelection: () => void;
     handlePieceSelect: UsePieceSelectionResult["handlePieceSelect"];
     handlePieceActivate: UsePieceSelectionResult["handlePieceActivate"];
@@ -271,9 +274,7 @@ function PlayScreenContent({
             </div>
             <PieceTray
               disabled={
-                modals.augmentChoiceOpen ||
-                Boolean(modals.specialChoices) ||
-                Boolean(modals.rewardPiece) ||
+                tray.selectionBlocked ||
                 settings.open ||
                 modals.deckModalOpen ||
                 modals.rerollModalSlot !== null ||
@@ -286,6 +287,7 @@ function PlayScreenContent({
               onPieceSelect={tray.handlePieceSelect}
               onPieceActivate={tray.handlePieceActivate}
               selectedId={tray.selectedPiece?.uid ?? null}
+              placingId={hardRequest?.placingId}
               tray={tray.pieces}
             />
           </div>
@@ -355,6 +357,7 @@ function PlayScreenContent({
         <RerollModal
           rngState={modals.rngState}
           board={board.board}
+          bias={getComboCorrectionBias(augmentState)}
           deckPieces={modals.rerollPieces}
           level={modals.rerollLevel}
           onApply={modals.applyReroll}

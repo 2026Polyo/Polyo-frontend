@@ -202,6 +202,7 @@ export interface SavedGame {
   specialsGranted?: unknown;
   tray?: unknown;
   undoSnapshot?: unknown;
+  replay?: unknown;
   // Legacy fields that may appear in old saves
   undoItems?: unknown;
   rerollItems?: unknown;

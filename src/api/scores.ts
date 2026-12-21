@@ -18,9 +18,23 @@ export interface BestScores {
   hardBestScore: number;
 }
 
-async function requestWithToken<T>(
+/** 로그인한 사용자 API의 실패. 화면에는 message를 보여 주고, retryable이면 다시 시도할 수 있다. */
+export class ApiRequestError extends Error {
+  constructor(
+    message: string,
+    public readonly code: string | null,
+    public readonly status: number,
+    public readonly retryable: boolean,
+  ) {
+    super(message);
+    this.name = "ApiRequestError";
+  }
+}
+
+export async function requestWithToken<T>(
   path: string,
   init: RequestInit,
+  fallbackMessage = "점수를 처리할 수 없습니다.",
 ): Promise<T> {
   const token = localStorage.getItem(AUTH_TOKEN_KEY);
   if (!token) throw new Error("로그인이 필요합니다.");
@@ -35,14 +49,19 @@ async function requestWithToken<T>(
       },
     });
   } catch {
-    throw new Error("서버에 연결할 수 없습니다.");
+    throw new ApiRequestError("서버에 연결할 수 없습니다.", null, 0, true);
   }
   if (response.status === 401) notifyAuthExpired();
   const result = (await response
     .json()
     .catch(() => null)) as ApiResponse<T> | null;
   if (!response.ok || !result?.success || !result.data) {
-    throw new Error(result?.error?.message ?? "점수를 처리할 수 없습니다.");
+    throw new ApiRequestError(
+      result?.error?.message ?? fallbackMessage,
+      result?.error?.code ?? null,
+      response.status,
+      response.status >= 500,
+    );
   }
   return result.data;
 }
