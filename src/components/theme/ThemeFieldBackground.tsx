@@ -7,7 +7,7 @@ export default function ThemeFieldBackground({
   background: NonNullable<GameTheme["background"]>;
 }) {
   return (
-    <div
+    <picture
       className="theme-field-background"
       aria-hidden="true"
       style={
@@ -20,6 +20,9 @@ export default function ThemeFieldBackground({
         } as CSSProperties
       }
     >
+      {background.mobileSrc && (
+        <source media="(max-width: 720px)" srcSet={background.mobileSrc} />
+      )}
       <img
         className="theme-field-image"
         src={background.src}
@@ -29,6 +32,6 @@ export default function ThemeFieldBackground({
           event.currentTarget.hidden = true;
         }}
       />
-    </div>
+    </picture>
   );
 }
