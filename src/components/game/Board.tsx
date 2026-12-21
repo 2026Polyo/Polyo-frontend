@@ -9,6 +9,7 @@ import type {
   SpecialPieceGroups,
 } from "../../types";
 import { getThemeTileStyle, type BoardFeedback } from "../../features/themes";
+import { pieceSprite, usePieceSheet } from "../../features/themes/pieceSprites";
 import {
   useGameTheme,
   BoardEffects,
@@ -59,6 +60,7 @@ interface BoardCellProps {
   isClearing: boolean;
   isPreviewClearing: boolean;
   placedId?: number;
+  neonSheet?: string;
   catConnections?: string;
   handlers: React.RefObject<CellHandlers>;
 }
@@ -72,6 +74,7 @@ const BoardCell = memo(function BoardCell({
   isClearing,
   isPreviewClearing,
   placedId,
+  neonSheet,
   catConnections,
   handlers,
 }: BoardCellProps) {
@@ -82,6 +85,9 @@ const BoardCell = memo(function BoardCell({
   const filledColor = cell ?? previewColor;
   const isPlaced = placedId !== undefined;
   const jellyLanding = theme.tileStyle === "jelly" && isPlaced && !isClearing;
+  const neonSprite = neonSheet && cell && !isPreview && !isClearing
+    ? pieceSprite(neonSheet, cell)
+    : undefined;
 
   return (
     <button
@@ -91,8 +97,9 @@ const BoardCell = memo(function BoardCell({
       data-cell-key={`${row}-${col}`}
       data-filled={Boolean(filledColor)}
       data-jelly-placed={jellyLanding || undefined}
+      data-piece-sprite={neonSprite ? "neon" : undefined}
       data-special={special}
-      style={getThemeTileStyle(theme, renderedColor)}
+      style={neonSprite ?? getThemeTileStyle(theme, renderedColor)}
       onClick={() => handlers.current.onCellClick(row, col)}
       onPointerEnter={(event) => {
         if (event.pointerType !== "touch") {
@@ -154,6 +161,7 @@ function Board({
   selectedPiece,
 }: BoardProps) {
   const theme = useGameTheme();
+  const neonSheet = usePieceSheet(theme.tileStyle === "neon" ? theme.id : undefined);
   const catPawId = useId();
   // Retain stable cell props while using the handlers from the latest game state.
   const handlers = useRef({ onCellClick, onCellEnter, onCellLeave });
@@ -236,6 +244,7 @@ function Board({
                 row={rowIndex}
                 col={colIndex}
                 cell={cell}
+                neonSheet={neonSheet}
                 previewColor={previewColor}
                 isPreview={isPreview}
                 isClearing={isClearing}

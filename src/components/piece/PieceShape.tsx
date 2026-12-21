@@ -9,6 +9,7 @@ import {
   getSpecialAppearance,
 } from "../../features/themes";
 import { SPECIAL_LABELS, SPECIAL_SUMMARIES } from "../../mocks/specials";
+import { catSpritePosition, usePieceSprite } from "../../features/themes/pieceSprites";
 
 interface PieceShapeProps {
   piece: PieceInstance;
@@ -20,17 +21,19 @@ interface PieceShapeProps {
 function PieceShape({
   piece,
   cellSize = 26,
-  cellGap = 3,
+  cellGap,
   className = "",
 }: PieceShapeProps) {
   const theme = useGameTheme();
   const bounds = pieceBounds(piece);
+  const sprite = usePieceSprite(theme.id, piece.color);
   const filledColorClass = colorClass[piece.color] || colorClass["cyan"];
 
   return (
     <span
       className={`mini-grid ${className}`}
       data-game-theme={theme.id}
+      data-piece-sprite={sprite ? theme.tileStyle : undefined}
       title={
         getSpecialAppearance(piece.color)
           ? `${SPECIAL_LABELS[getSpecialAppearance(piece.color)!]}: ${SPECIAL_SUMMARIES[getSpecialAppearance(piece.color)!]}`
@@ -40,7 +43,8 @@ function PieceShape({
         {
           gridTemplateColumns: `repeat(${bounds.cols}, var(--mini-cell-size))`,
           gridTemplateRows: `repeat(${bounds.rows}, var(--mini-cell-size))`,
-          "--mini-cell-gap": `${cellGap}px`,
+          ...sprite,
+          "--mini-cell-gap": cellGap === undefined ? undefined : `${cellGap}px`,
           "--mini-cell-size": `${cellSize}px`,
           "--piece-span": Math.max(bounds.cols, bounds.rows),
         } as React.CSSProperties
@@ -50,6 +54,13 @@ function PieceShape({
         const row = Math.floor(index / bounds.cols);
         const col = index % bounds.cols;
         const filled = piece.cells.some(([r, c]) => r === row && c === col);
+        const joined = filled && theme.tileStyle === "cat"
+          ? getCatConnections(
+              (r, c) => piece.cells.some(([pr, pc]) => pr === r && pc === c),
+              row,
+              col,
+            )
+          : undefined;
         return (
           <span
             className={`mini-cell ${filled ? filledColorClass : ""}`}
@@ -62,17 +73,13 @@ function PieceShape({
             style={filled ? getThemeTileStyle(theme, piece.color) : undefined}
             key={`${row}-${col}`}
           >
-            {filled && theme.tileStyle === "cat" && (
+            {joined !== undefined && (
               <CatTile
                 row={row}
                 col={col}
                 color={piece.color}
-                joined={getCatConnections(
-                  (r, c) =>
-                    piece.cells.some(([pr, pc]) => pr === r && pc === c),
-                  row,
-                  col,
-                )}
+                joined={joined}
+                spritePosition={sprite ? catSpritePosition(piece.color, joined, row, col) : undefined}
               />
             )}
             {filled && theme.tileStyle === "jelly" && (

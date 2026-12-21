@@ -26,7 +26,7 @@ function BlockRewardModal({ piece, onConfirm }: BlockRewardModalProps) {
           <strong id="block-reward-title">새로운 블록 획득!</strong>
         </div>
         <div className="block-reward-sprite">
-          <PieceShape cellSize={34} cellGap={4} piece={piece} />
+          <PieceShape cellSize={34} piece={piece} />
         </div>
         <p className="block-reward-text">
           <strong>{name}</strong>을(를) 덱에 추가했습니다.

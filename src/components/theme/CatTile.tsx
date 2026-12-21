@@ -8,12 +8,14 @@ export default function CatTile({
   color,
   row = 0,
   col = 0,
+  spritePosition,
 }: {
   joined?: string;
   filled?: boolean;
   color?: string | null;
   row?: number;
   col?: number;
+  spritePosition?: string;
 }) {
   return (
     <span
@@ -21,13 +23,13 @@ export default function CatTile({
       data-joined={joined}
       data-filled={filled}
       data-special={getSpecialAppearance(color)}
-      style={
-        {
-          ...getCatCoatStyle(color),
-          "--cat-pattern-row": row,
-          "--cat-pattern-col": col,
-        } as CSSProperties
-      }
+      style={spritePosition
+        ? { "--cat-position": spritePosition } as CSSProperties
+        : {
+            ...getCatCoatStyle(color),
+            "--cat-pattern-row": row,
+            "--cat-pattern-col": col,
+          } as CSSProperties}
       aria-hidden="true"
     />
   );

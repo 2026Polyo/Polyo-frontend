@@ -326,8 +326,6 @@ export const PracticeStage = styled.section`
 
   .practice-block-list .piece-preview .mini-grid {
     --mini-cell-size: var(--practice-cell-size) !important;
-    --mini-cell-gap: 2px !important;
-    gap: 2px;
   }
 
   .practice-block-list .piece-preview.selected {
