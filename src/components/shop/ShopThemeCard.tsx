@@ -34,7 +34,9 @@ export default function ShopThemeCard({
   themes, unlocked, wallet, onOpenDetails,
 }: ShopThemeCardProps) {
   const count = themes.length;
-  const { center, position, move, handlers, suppressClick } = useThemeCarousel(count, Math.max(0, themes.findIndex((item) => item.themeId === unlocked)));
+  const initialTheme = unlocked ?? wallet.account?.equippedThemeId ?? DEFAULT_THEME_ID;
+  const initialIndex = themes.findIndex((item) => item.themeId === initialTheme);
+  const { center, position, move, handlers, suppressClick } = useThemeCarousel(count, Math.max(0, initialIndex));
   const [celebrated, setCelebrated] = useState<string | null>(null);
   const current = ((center % count) + count) % count;
   const theme = themes[current];

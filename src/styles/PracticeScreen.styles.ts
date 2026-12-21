@@ -260,10 +260,10 @@ export const PracticeStage = styled.section`
 
   .practice-palette {
     display: grid;
-    grid-template-rows: auto auto minmax(0, 1fr);
-    align-content: start;
-    gap: 10px;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-height: 0;
     min-width: 0;
+    overflow: clip;
     max-height: min(720px, calc(100dvh - 48px));
     padding: 16px;
     color: var(--practice-ink);
@@ -273,34 +273,14 @@ export const PracticeStage = styled.section`
     box-shadow: var(--practice-panel-shadow);
   }
 
-  .practice-palette-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .practice-palette h2 {
-    margin: 0;
-    font-size: 19px;
-  }
-  .practice-palette-heading > span {
-    color: var(--text-muted);
-    font-size: 12px;
-  }
-  .practice-palette > p {
-    margin: 0;
-    color: var(--text-muted);
-    font-size: 12px;
-    line-height: 1.5;
-  }
-
   .practice-block-list.tray {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     align-content: start;
     gap: 8px;
     min-height: 0;
+    min-width: 0;
+    overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
     margin: 0;
