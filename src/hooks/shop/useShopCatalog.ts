@@ -19,7 +19,7 @@ export function useShopCatalog() {
     status: "loading",
   });
   const [page, setPage] = useState(1);
-  const [sort, setSort] = useState("name,asc");
+  const sort = "name,asc";
   const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
@@ -58,17 +58,11 @@ export function useShopCatalog() {
           );
       });
 
-    // 이전 조회 결과가 최신 정렬·페이지 결과를 덮어쓰지 않도록 한다.
+    // 이전 조회 결과가 최신 페이지를 덮어쓰지 않도록 한다.
     return () => {
       active = false;
     };
-  }, [page, sort, retryCount]);
-
-  function changeSort(nextSort: string) {
-    if (nextSort === sort && page === 1) setRetryCount((count) => count + 1);
-    setSort(nextSort);
-    setPage(1);
-  }
+  }, [page, retryCount]);
 
   function changePage(nextPage: number) {
     // A failed request can leave the displayed page different from the requested page.
@@ -79,11 +73,7 @@ export function useShopCatalog() {
   return {
     catalog,
     page,
-    sort: catalog.status === "ready" && catalog.refreshError
-      ? catalog.appliedSort
-      : sort,
     setPage: changePage,
-    changeSort,
     retry: () => setRetryCount((count) => count + 1),
   };
 }

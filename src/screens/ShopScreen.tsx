@@ -5,7 +5,6 @@ import { ChevronLeft, ChevronRight, Coins } from "lucide-react";
 import MenuBlock from "../components/MenuBlock";
 import ErrorMessage from "../components/ErrorMessage";
 import {
-  ShopSortMenu,
   ShopThemeCard,
   ShopThemeDialog,
 } from "../components/shop";
@@ -55,7 +54,7 @@ function ShopCatalog({
   }
   return (
     <ShopThemeCard
-      key={`${state.data.page}:${state.appliedSort}:${themes.length}`}
+      key={`${state.data.page}:${themes.length}:${Boolean(wallet.account)}`}
       unlocked={unlocked}
       themes={themes}
       wallet={wallet}
@@ -75,7 +74,7 @@ export default function ShopScreen({
   onGoHome: () => void;
   onDevPreview?: (themeId: GameThemeId) => void;
 }) {
-  const { catalog, page, sort, setPage, changeSort, retry } = useShopCatalog();
+  const { catalog, page, setPage, retry } = useShopCatalog();
   const [selectedTheme, setSelectedTheme] = useState<ShopTheme | null>(null);
   const [unlocked, setUnlocked] = useState<string | null>(null);
   const detailsTrigger = useRef<HTMLButtonElement | null>(null);
@@ -130,13 +129,6 @@ export default function ShopScreen({
           )}
           <div className="shop-toolbar">
             <h2 id="shop-products-title">블록 테마</h2>
-            <ShopSortMenu
-              value={sort}
-              onChange={(next) => {
-                setUnlocked(null);
-                changeSort(next);
-              }}
-            />
           </div>
           {catalog.status === "ready" && catalog.refreshError && (
             <div className="shop-error-actions">
