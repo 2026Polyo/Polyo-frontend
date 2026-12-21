@@ -91,20 +91,50 @@ function crystalCluster(index: number) {
   return sprite;
 }
 
-let sprites: HTMLCanvasElement[] | undefined;
-export function shedSnow(pool: Powder[], rect: Edge, amount: number) {
-  if (rect.width < 10) return;
-  sprites ??= Array.from({ length: 6 }, (_, i) => crystalCluster(i));
-  const count = Math.min(70, Math.ceil(6 + Math.min(260, rect.width) * amount * .34));
-  for (let i = 0; i < count; i++) {
-    const offset = Math.random() - .5;
-    const size = (4 + Math.random() ** 2 * 24) * (.45 + amount * .75);
-    pool.push({
-      x: rect.left + rect.width * (.5 + offset * .85) - size / 2,
-      y: rect.top - size / 2, age: 0, life: .35 + Math.random() * .55,
-      vx: offset * 240 + Math.random() * 150 - 75, vy: -25 - Math.random() * 195,
-      size, drag: 1 + Math.random() * 3, sprite: sprites[i % sprites.length],
-    });
+// Reuse a bounded ring of clusters. A new burst replaces the oldest particles first.
+export function createPowder() {
+  const sprites = Array.from({ length: 6 }, (_, index) => crystalCluster(index));
+  const pool: Powder[] = Array.from({ length: 100 }, (_, index) => ({
+    x: 0, y: 0, vx: 0, vy: 0, age: 0, life: 0, size: 0, drag: 0,
+    sprite: sprites[index % sprites.length],
+  }));
+  let cursor = 0;
+  let remaining = 0;
+
+  function emit(rect: Edge, amount: number) {
+    if (rect.width < 10) return;
+    const count = Math.min(34, Math.ceil(4 + rect.width * amount * .18));
+    for (let i = 0; i < count; i++) {
+      const p = pool[cursor];
+      cursor = (cursor + 1) % pool.length;
+      const offset = (i + Math.random()) / count - .5;
+      p.size = (5 + Math.random() ** 2 * 28) * (.45 + amount * .75);
+      p.x = rect.left + rect.width * (.5 + offset * .85) - p.size / 2;
+      p.y = rect.top - p.size / 2;
+      p.age = 0;
+      p.life = .35 + Math.random() * .55;
+      p.vx = offset * 240 + Math.random() * 150 - 75;
+      p.vy = -25 - Math.random() * 195;
+      p.drag = 1 + Math.random() * 3;
+    }
+    remaining = .9;
   }
-  if (pool.length > 240) pool.splice(0, pool.length - 240);
+
+  function paint(ctx: CanvasRenderingContext2D, dt: number) {
+    if (remaining <= 0) return;
+    remaining -= dt;
+    for (const p of pool) {
+      if (p.age >= p.life) continue;
+      p.age += dt;
+      if (p.age >= p.life) continue;
+      p.vx *= Math.exp(-dt * p.drag);
+      p.vy += dt * 520;
+      p.x += dt * p.vx;
+      p.y += dt * p.vy;
+      ctx.globalAlpha = 1 - (p.age / p.life) ** 2;
+      ctx.drawImage(p.sprite, p.x, p.y, p.size, p.size);
+    }
+    ctx.globalAlpha = 1;
+  }
+  return { emit, paint };
 }
