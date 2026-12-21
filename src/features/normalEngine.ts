@@ -1,10 +1,10 @@
 import { createRewardChoices } from "../mocks/specials";
 import { augmentDetails, AUGMENT_CHOICE_COUNT } from "../mocks/augmentData";
 import { EMPTY_BOARD } from "../mocks/gameData";
-import type { AugmentState, BonusTimeState, ItemSlots, PieceTemplate, Tray } from "../types";
+import type { AugmentState, Board, BonusTimeState, ItemSlots, PieceInstance, PieceTemplate, Tray } from "../types";
 import { canPlace } from "../utils/placement";
 import { shuffleInPlace } from "../utils/shuffle";
-import { nextTray } from "../utils/tray";
+import { canCompleteTray, ensureCompletableTray, nextTray } from "../utils/tray";
 import {
   getAugmentLevel, getAugmentMaxLevel, getComboCorrectionBias,
   getNextAugmentStateAfterPlacement, getTotalAugmentLevels,
@@ -63,6 +63,30 @@ export interface TurnState extends Omit<ResolvePlacementInput, "row" | "col" | "
   rngState: number;
 }
 
+// The tray solver cannot foresee the random spread-fill augment. True when spread-fill fired
+// on this placement and is what left the remaining pieces with no way to be placed; a tray
+// the player blocked on their own (it was stuck even without the spread) is left alone.
+function spreadBlockedTray(
+  state: TurnState, piece: PieceInstance, row: number, col: number, settledBoard: Board, tray: Tray,
+): boolean {
+  if (piece.special === "fill" || getAugmentLevel(state.augmentState, "spread-fill") <= 0) return false;
+  if (canCompleteTray(settledBoard, tray)) return false;
+  // Preview skips the random augments and never calls `random`, so this consumes no randomness.
+  const withoutSpread = resolvePlacement({ ...state, piece, row, col, preview: true, random: () => 0 });
+  return canCompleteTray(withoutSpread.settledBoard, tray);
+}
+
+// Replace a restored regular tray's pieces when bonus placements left them no way to be
+// placed. Returns null when the tray is still completable (nothing to change).
+export function revalidateRestoredTray(
+  board: Board, tray: Tray, deck: PieceTemplate[], augmentState: AugmentState, rngState: number,
+): { tray: Tray; rngState: number } | null {
+  if (canCompleteTray(board, tray)) return null;
+  const rng = createStream(rngState);
+  const next = ensureCompletableTray(board, tray, deck, getComboCorrectionBias(augmentState), rng.random);
+  return { tray: next, rngState: rng.state() };
+}
+
 export function playTurn(
   state: TurnState,
   { slot, row, col }: { slot: number; row: number; col: number },
@@ -74,13 +98,17 @@ export function playTurn(
 
   const rng = createStream(state.rngState);
   const outcome = resolvePlacement({ ...state, piece, row, col, random: rng.random });
-  const tray = [...state.tray] as Tray;
+  const bias = getComboCorrectionBias(state.augmentState);
+  let tray = [...state.tray] as Tray;
   tray[slot] = null;
   const trayCompleted = tray.every(p => !p);
   const bonusActive = state.bonusTime.remainingMs > 0;
+  if (!hard && !trayCompleted && !bonusActive && spreadBlockedTray(state, piece, row, col, outcome.settledBoard, tray)) {
+    tray = ensureCompletableTray(outcome.settledBoard, tray, state.deck, bias, rng.random);
+  }
   const refreshed = hard?.tray ?? (!trayCompleted ? tray : bonusActive
     ? createBonusTray(rng.random)
-    : nextTray(outcome.settledBoard, state.deck, getComboCorrectionBias(state.augmentState), rng.random));
+    : nextTray(outcome.settledBoard, state.deck, bias, rng.random));
   const bonusTime = advanceBonusPlacement(state.bonusTime, hard ? "hard" : "normal", refreshed);
   const bonusStarted = !bonusActive && bonusTime.remainingMs > 0;
   const nextTrayPieces = bonusStarted ? createBonusTray(rng.random) : refreshed;

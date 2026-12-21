@@ -4,8 +4,12 @@ import { cloneBoard } from "../../utils/boardUtils";
 import { chooseAugment, createInitialAugmentState } from "../augments";
 import { BONUS_DURATION_MS, BONUS_PIECE, BONUS_PLACEMENT_TARGET, createBonusTimeState } from "../bonusTime";
 import { createEmptyItemSlots, ITEM_GAIN_SCORE } from "../items";
-import { advanceClock, augmentChoices, playTurn, rewardChoices, startNormal, type TurnState } from "../normalEngine";
+import {
+  advanceClock, augmentChoices, playTurn, revalidateRestoredTray, rewardChoices, startNormal, type TurnState,
+} from "../normalEngine";
 import { loadSavedGame, saveCurrentGame } from "../savedGame";
+import { createPieceInstance } from "../../utils/pieceUtils";
+import type { PieceTemplate, Tray } from "../../types";
 
 function initial(seed = 123, deck = [BONUS_PIECE]): TurnState {
   return {
@@ -77,6 +81,59 @@ describe("normal turns", () => {
     const tick = advanceClock(turn.state.bonusTime, BONUS_DURATION_MS - 1);
     expect(tick.expired).toBe(false);
     expect(advanceClock(tick.bonusTime, 1).restoredTray).toEqual([null, ...state.tray.slice(1)]);
+  });
+
+  describe("tray rechecks", () => {
+    const DOMINO = { id: "test-domino", cells: [[0, 0], [0, 1]] } as PieceTemplate;
+    // Every cell filled except (0,0)–(0,2) plus one isolated hole per row and column,
+    // so no line is ever complete and no clear can open up space.
+    function blockedBoard() {
+      const board = EMPTY_BOARD.map(row => row.map(() => "red" as string | null));
+      [[0, 0], [0, 1], [0, 2], [0, 6], [1, 5], [2, 7], [3, 4], [4, 0], [5, 2], [6, 1], [7, 3]].forEach(([r, c]) => { board[r][c] = null; });
+      return board;
+    }
+    function spreadState(spreadLevel: number): TurnState {
+      const state = initial();
+      state.board = blockedBoard();
+      state.tray = [createPieceInstance(BONUS_PIECE), createPieceInstance(DOMINO), null];
+      state.augmentState = {
+        ...state.augmentState,
+        levels: { ...state.augmentState.levels, "spread-fill": spreadLevel },
+      };
+      return state;
+    }
+
+    it("rerolls the rest of the tray when spread-fill blocked it", () => {
+      // Level 25 always triggers: the monomino at (0,0) spreads into (0,1), leaving (0,2) alone.
+      const turn = playTurn(spreadState(25), { slot: 0, row: 0, col: 0 })!;
+      expect(turn.outcome.extraCells).toBe(1);
+      expect(turn.state.tray[0]).toBeNull();
+      expect(turn.state.tray[1]?.id).toBe(BONUS_PIECE.id);
+      expect(turn.state.tray[2]).toBeNull();
+    });
+
+    it("leaves the tray alone without spread or when the player blocked it", () => {
+      const noSpread = playTurn(spreadState(0), { slot: 0, row: 0, col: 1 })!;
+      expect(noSpread.state.tray[1]?.id).toBe(DOMINO.id);
+      // At (0,1) the domino is stuck even without the spread, so it is not rescued.
+      const selfBlocked = playTurn(spreadState(25), { slot: 0, row: 0, col: 1 })!;
+      expect(selfBlocked.outcome.extraCells).toBe(2);
+      expect(selfBlocked.state.tray[1]?.id).toBe(DOMINO.id);
+    });
+
+    it("rerolls a restored regular tray only when bonus placements blocked it", () => {
+      const augmentState = createInitialAugmentState();
+      const open = [null, createPieceInstance(DOMINO), null] as Tray;
+      expect(revalidateRestoredTray(blockedBoard(), open, [BONUS_PIECE], augmentState, 5)).toBeNull();
+
+      const board = blockedBoard();
+      board[0][1] = "red"; // a bonus monomino split the only domino space
+      const result = revalidateRestoredTray(board, open, [BONUS_PIECE], augmentState, 5)!;
+      expect(result.tray[1]?.id).toBe(BONUS_PIECE.id);
+      expect(result.tray[0]).toBeNull();
+      expect(result.rngState).not.toBe(5);
+      expect(revalidateRestoredTray(board, open, [BONUS_PIECE], augmentState, 5)).toEqual(result);
+    });
   });
 
   it("preserves the server tray and score in hard mode", () => {
