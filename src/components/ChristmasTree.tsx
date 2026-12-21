@@ -1,4 +1,4 @@
-import { memo, type CSSProperties } from "react";
+import { type CSSProperties } from "react";
 import { FirTier, tierGeometry } from "./FirTier";
 import styled from "@emotion/styled";
 import { keyframes } from "@emotion/react";
@@ -13,12 +13,19 @@ const branches = [
   [1, 141, 154], [1, 259, 154], [1, 49, 144], [1, 351, 144],
 ];
 
-export function ornament(piece: PieceInstance, index: number, width: number, height: number) {
-  const [tier, x, y] = branches[index % branches.length];
+export const branchCount = branches.length;
+
+export function branchPosition(index: number, width: number, height: number) {
+  const [tier, x, y] = branches[index];
   const branch = tierGeometry(tier);
   const knotX = width * (.5 + (x / 400 - .5) * branch.width / 100);
   const knotY = height * (branch.top + branch.height * y / 180) / 480;
   const cord = Math.min(21, height * .035);
+  return { x: knotX, y: knotY + cord, cord };
+}
+
+export function ornament(piece: PieceInstance, index: number, width: number, height: number) {
+  const anchor = branchPosition(index, width, height);
   const { rows, cols } = pieceBounds(piece);
   const topRow = Math.min(...piece.cells.map(([row]) => row));
   const topCells = piece.cells.filter(([row]) => row === topRow);
@@ -28,7 +35,7 @@ export function ornament(piece: PieceInstance, index: number, width: number, hei
   const reach = Math.max(hook, cols - hook);
   const step = Math.max(4, Math.min(23, width * .077 / reach, height * .103 / rows));
   const offset = hook * step - 1;
-  return { left: knotX - offset, top: knotY + cord, step, hook: offset, cord };
+  return { left: anchor.x - offset, top: anchor.y, step, hook: offset, cord: anchor.cord };
 }
 
 const grow = keyframes`
@@ -37,10 +44,39 @@ const grow = keyframes`
   78% { transform: translateY(-2%) scale(1.035,1.06); }
   100% { transform: none; }
 `;
-const rise = keyframes`
-  from { transform: scaleY(.06); }
-  to { transform: scaleY(1); }
+const slam = keyframes`
+  0% { transform: translateY(-110dvh); animation-timing-function: cubic-bezier(.54,0,.9,.5); }
+  50% { transform: none; }
+  57% { transform: scale(1.08,.85); }
+  71% { transform: scale(.97,1.045); }
+  84% { transform: scale(1.02,.98); }
+  100% { transform: none; }
 `;
+const scatter = keyframes`
+  0% { transform: translate(0,0); opacity: 0; }
+  6% { opacity: 1; }
+  44% { transform: translate(calc(var(--dx) * .63),var(--dy)); opacity: 1; animation-timing-function: ease-in; }
+  100% { transform: translate(var(--dx),14px) scale(.38); opacity: 0; }
+`;
+const billow = keyframes`
+  0% { transform: scale(.12); opacity: 0; }
+  22% { opacity: .94; }
+  100% { transform: translate(var(--dx),var(--dy)) scale(2); opacity: 0; }
+`;
+
+const cloudCount = 16;
+const impact = Array.from({ length: 84 }, (_, i) => {
+  const dust = i < cloudCount;
+  const spread = (i * 37 % 89) / 89;
+  const lift = (i * 19 % 53) / 53;
+  return {
+    "--dx": (i % 2 ? 1 : -1) * (16 + spread * (dust ? 35 : 54)) + "cqw",
+    "--dy": `max(-36dvh, -${dust ? 4 + lift * 10 : 9 + lift * 34}cqw)`,
+    width: (dust ? 17 + spread * 13 : .7 + spread ** 2 * 2.5) + "cqw",
+    animationDelay: 420 + i % 7 * 10 + "ms",
+    animationDuration: 620 + lift * 260 + "ms",
+  } as CSSProperties;
+});
 const hang = keyframes`
   0% { transform: scaleY(.08) rotate(-6deg); opacity: 0; }
   28% { transform: scaleY(1.06) rotate(7deg); opacity: 1; }
@@ -50,66 +86,10 @@ const hang = keyframes`
   100% { transform: none; }
 `;
 
-// Generate one stable snow field, independent of deck edits and game randomness.
-function snowField(count: number) {
-  let seed = 1225;
-  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  return Array.from({ length: count }, () => {
-    const depth = random() ** 2;
-    const duration = 22 - depth * 13 + random() * 4;
-    return {
-      left: (random() * 104 - 2) + "%",
-      "--rest": random() * 100 + "%",
-      width: 1.6 + depth * 3.4,
-      opacity: .26 + random() * .47,
-      "--drift": (random() > .5 ? 1 : -1) * (6 + 19 * random()) + "px",
-      animationDuration: duration + "s",
-      animationDelay: -random() * duration + "s",
-    } as CSSProperties;
-  });
-}
-
-const snow = snowField(120);
-const fall = keyframes`
-  0% { transform: translate(0, -8px); }
-  25% { transform: translate(var(--drift), 25dvh); }
-  60% { transform: translate(calc(-.55 * var(--drift)), 60dvh); }
-  85% { transform: translate(calc(.75 * var(--drift)), 85dvh); }
-  100% { transform: translate(0, calc(100dvh + 8px)); }
-`;
-
-const Flakes = styled.div`
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  i {
-    position: absolute;
-    top: var(--rest);
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: #f2fbff;
-    box-shadow: 0 0 3px #e1fbff88;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    i { top: 0; animation-name: ${fall}; animation-iteration-count: infinite; animation-timing-function: linear; }
-  }
-  @media (max-width: 680px) {
-    i:nth-of-type(n+65) { display: none; }
-  }
-`;
-
-export const Snowfall = memo(function Snowfall() {
-  return <Flakes aria-hidden>{snow.map((style, i) => <i key={i} style={style} />)}</Flakes>;
-});
-
 export const WinterDeck = styled.main`
   && {
     --tree-top: 150px;
     --tree-bottom: 32px;
-    background:
-      radial-gradient(ellipse at 32% 60%, #287076, transparent 53%),
-      linear-gradient(#081d38, #123e56 68%, #5795a1);
   }
   @media (max-width: 680px) {
     && {
@@ -118,23 +98,6 @@ export const WinterDeck = styled.main`
     }
   }
   .builder-body { z-index: 1; }
-  &::before {
-    content: "";
-    position: absolute;
-    inset: var(--tree-top) 0 var(--tree-bottom);
-    pointer-events: none;
-    background:
-      radial-gradient(ellipse 98% 10% at 33% 103%, #edfaff 99%, transparent 100%),
-      radial-gradient(ellipse 76% 13% at 100% 105%, #bce1f0 99%, transparent 100%);
-  }
-  &::after {
-    content: "";
-    position: absolute;
-    inset: auto 0 0;
-    height: var(--tree-bottom);
-    background: #edfaff;
-    pointer-events: none;
-  }
   .builder-header h1 { color: #fff6cf; text-shadow: 0 4px #8c1b33; }
   .builder-body .builder-workspace { background: transparent; }
   .builder-toolbar h2, .builder-toolbar span { color: #f3fffd; }
@@ -167,6 +130,9 @@ export const WinterDeck = styled.main`
 
 export const TreeSpace = styled.div`
   &&.builder-space {
+    container-type: inline-size;
+    display: block;
+    overflow: visible;
     position: absolute;
     inset: var(--tree-top) min(380px, 37%) var(--tree-bottom) 12px;
     max-width: min(720px, 90dvh);
@@ -212,6 +178,9 @@ export const TreeSpace = styled.div`
     transition: none;
     filter: drop-shadow(0 3px 3px #001e1ecc);
   }
+  .placed-block[data-clearing] :is(.knot, .pendant) {
+    visibility: hidden;
+  }
   .knot {
     position: absolute;
     width: clamp(30px, 6vw, 40px);
@@ -246,17 +215,55 @@ export const TreeSpace = styled.div`
     border-radius: 3px 3px 0 0;
     background: linear-gradient(90deg,#de9221,#fff8ab,#e69c29);
   }
+  .impact {
+    position: absolute;
+    pointer-events: none;
+    left: 50%;
+    top: 95%;
+    translate: -50% -50%;
+    aspect-ratio: 1;
+    opacity: 0;
+    background: white;
+    border-radius: 50%;
+  }
+  .impact.dust {
+    aspect-ratio: 1.7;
+    background: radial-gradient(ellipse, #fff, #d7f4ffb3 38%, #fff2dc55 54%, transparent 71%);
+  }
+  .impact:not(.dust) {
+    border-radius: 0;
+    clip-path: polygon(0 45%, 24% 34%, 31% 4%, 60% 19%, 88% 11%, 80% 42%, 100% 67%, 67% 77%, 48% 98%, 23% 75%, 5% 81%);
+  }
+  .branch-target {
+    position: absolute;
+    translate: -50% -50%;
+    display: grid;
+    place-items: center;
+    width: clamp(32px, 10cqw, 48px);
+    aspect-ratio: 1;
+    padding: 0;
+    border: 1.5px solid #fff6cdcf;
+    border-radius: 50%;
+    background: linear-gradient(150deg, #ffffff3b, #04373045);
+    box-shadow: inset 0 1px 4px #fff5, 0 2px 5px #00302342;
+    color: #fffbe7;
+    svg { display: block; width: 56%; height: 56%; stroke-width: 2.4; }
+    cursor: pointer;
+    z-index: 3;
+  }
+  .branch-target:is([data-nearest], :focus-visible, :hover) {
+    background: #ffcd523f;
+    border-color: #fff5af;
+    box-shadow: inset 0 0 10px #ffe17280, 0 0 12px #ffe58db3;
+    scale: 1.1;
+  }
   @media (prefers-reduced-motion: no-preference) {
-    .fir { animation: ${rise} .75s cubic-bezier(.23,.7,.26,1) both; }
-    .fir > svg:not(.fir-star) { animation: ${grow} .35s ease-out both; }
-    svg.fir-star { animation: ${grow} .3s .6s ease-out both; }
-    &[data-intro] > button:not(:focus-visible) {
-      --delay: calc(.82s + var(--order) * .18s);
-    }
-    > button:not([data-preview]) .knot { animation: ${grow} .16s var(--delay, 0s) ease-out both; }
-    > button:not([data-preview]) .pendant {
-      animation: ${hang} .6s calc(var(--delay, 0s) + .07s) ease-out both;
-    }
+    &[data-intro] .fir { animation: ${slam} .84s ease-out both; }
+    &[data-intro] > .placed-block { animation: ${grow} .28s .84s ease-out both; }
+    .impact { animation: ${scatter} .67s ease-out both; }
+    .impact.dust { animation: ${billow} .85s ease-out both; }
+    > button[data-new] .knot { animation: ${grow} .16s ease-out both; }
+    > button[data-new] .pendant { animation: ${hang} .6s .07s ease-out both; }
   }
   @media (max-width: 680px) {
     &&.builder-space { inset-inline: 8px; }
@@ -273,7 +280,7 @@ export function BranchKnot() {
   );
 }
 
-export function ChristmasTree() {
+export function ChristmasTree({ intro }: { intro: boolean }) {
   return (
     <>
       <div className="fir" aria-hidden>
@@ -283,6 +290,9 @@ export function ChristmasTree() {
           <path d="M50 4 50 52 37 34 4 38 50 52 22 94 29 60 50 52 78 94 71 60 50 52 96 38 63 34 50 52Z" fill="#fff5b5"/>
         </svg>
       </div>
+      {intro && impact.map((style, i) => (
+        <i key={i} aria-hidden className={i < cloudCount ? "impact dust" : "impact"} style={style} />
+      ))}
     </>
   );
 }

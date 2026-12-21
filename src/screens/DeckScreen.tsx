@@ -1,7 +1,10 @@
-import { BranchKnot, ChristmasTree, Snowfall, TreeSpace, WinterDeck, ornament } from "../components/ChristmasTree";
+import { BranchKnot, ChristmasTree, TreeSpace, WinterDeck, ornament } from "../components/ChristmasTree";
+import { useTreeDeck } from "../hooks/useTreeDeck";
 import { useDragPosition } from "../hooks/useDragPosition";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
-import { Check, Layers, Shuffle, Sparkles } from "lucide-react";
+import { ArrowLeftRight, Check, Layers, Plus, Shuffle, Sparkles } from "lucide-react";
+import { Snowman } from "../components/Snowman";
+import { WinterLandscape } from "../components/WinterLandscape";
 import { BackButton } from "../components/MenuControls";
 import DeckClearEffect from "../components/DeckClearEffect";
 import { PieceShape } from "../components/piece";
@@ -39,13 +42,12 @@ function fit(layout: PlacedPiece[], width: number, height: number, anchor: Point
 const middle = { x: 0.5, y: 0.5 };
 
 export default function DeckScreen({
-  availableBaseIds, baseLoadout, loadoutIds, stash, maxBase, maxSpecial,
+  userId = "guest", availableBaseIds, baseLoadout, loadoutIds, stash, maxBase, maxSpecial,
   onAddBase, onRemoveBase, onAddSpecial, onRemoveSpecial, onRandomizeDeck, onCloseDeck,
-}: GameSessionResult["startScreenProps"]) {
+}: GameSessionResult["startScreenProps"] & { userId?: string }) {
   const theme = useGameTheme();
   const christmas = theme.id === "theme_christmas";
   const Screen = christmas ? WinterDeck : "main";
-  const [intro, setIntro] = useState(christmas);
   const Space = christmas ? TreeSpace : "div";
   const dragged = useRef(false);
   const space = useRef<HTMLDivElement>(null);
@@ -69,15 +71,18 @@ export default function DeckScreen({
       ...piece, color: piece.color ?? PIECE_COLORS[index % PIECE_COLORS.length],
     }));
   }, [availableBaseIds, stash]);
-  const selected = useMemo(() => [...baseLoadout, ...loadoutIds]
+  const tree = useTreeDeck(christmas, userId, catalog, size, maxBase, maxSpecial);
+  const currentDeck = useMemo(() => [...baseLoadout, ...loadoutIds]
     .map(id => catalog.find(piece => piece.id === id))
     .filter((piece): piece is PieceInstance => !!piece), [baseLoadout, loadoutIds, catalog]);
+  const selected = christmas ? tree.pieces : currentDeck;
   const layout = useMemo(() => {
+    if (christmas) return selected.map(piece => ({ piece, x: 0, y: 0 }));
     if (selected.length === placed.length && selected.every(piece => placed.some(p => p.piece.id === piece.id))) {
       return placed;
     }
     return packDeck(selected);
-  }, [selected, placed]);
+  }, [selected, placed, christmas]);
   const view = fit(layout, size.width, size.height, middle);
   const basicCount = selected.filter(piece => !piece.special).length;
   const specialCount = selected.length - basicCount;
@@ -89,14 +94,16 @@ export default function DeckScreen({
     const updateSize = () => {
       const area = element.getBoundingClientRect();
       const panel = library.current?.getBoundingClientRect();
-      setSize({ width: Math.max(0, (panel?.left ?? area.right) - area.left), height: area.height });
+      // TreeSpace already excludes the library, which sits below it on mobile.
+      const width = christmas ? element.clientWidth : Math.max(0, (panel?.left ?? area.right) - area.left);
+      setSize({ width, height: christmas ? element.clientHeight : area.height });
     };
     const observer = new ResizeObserver(updateSize);
     observer.observe(element);
     if (library.current) observer.observe(library.current);
     updateSize();
     return () => observer.disconnect();
-  }, []);
+  }, [christmas]);
 
   useEffect(() => () => {
     if (clearTimer.current) clearTimeout(clearTimer.current);
@@ -121,7 +128,20 @@ export default function DeckScreen({
     return () => animation.cancel();
   }, [placed]);
 
+  function finishDeck() {
+    if (christmas) {
+      for (const id of baseLoadout) onRemoveBase(id);
+      for (const id of loadoutIds) onRemoveSpecial(id);
+      for (const piece of selected) {
+        if (piece.special) onAddSpecial(piece.id);
+        else onAddBase(piece.id);
+      }
+    }
+    onCloseDeck();
+  }
+
   function remove(piece: PieceInstance) {
+    if (christmas) return tree.remove(piece.id);
     if (piece.special) onRemoveSpecial(piece.id);
     else onRemoveBase(piece.id);
     setPlaced([]);
@@ -151,19 +171,8 @@ export default function DeckScreen({
     let replaced = existing;
     if (!existing && full) {
       let nearest = Infinity;
-      for (const [index, item] of layout.entries()) {
+      for (const item of layout) {
         if (Boolean(item.piece.special) !== Boolean(piece.special)) continue;
-        if (christmas && point) {
-          const slot = ornament(item.piece, index, size.width, size.height);
-          const { rows, cols } = pieceBounds(item.piece);
-          const distance = Math.hypot(point.x - slot.left - cols * slot.step / 2,
-            point.y - slot.top - rows * slot.step / 2);
-          if (distance < nearest) {
-            nearest = distance;
-            replaced = item;
-          }
-          continue;
-        }
         for (const [row, col] of item.piece.cells) {
           const distance = target
             ? Math.hypot(item.x + col + 0.5 - target.x, item.y + row + 0.5 - target.y)
@@ -179,6 +188,11 @@ export default function DeckScreen({
   }
 
   function commit(piece: PieceInstance, point?: Point) {
+    if (christmas) {
+      const index = point && tree.closest(piece, point);
+      if (index != null) tree.hang(piece, index);
+      return;
+    }
     const { existing, replaced } = findReplacement(piece, point);
     let remaining = layout;
     if (replaced) {
@@ -202,6 +216,9 @@ export default function DeckScreen({
   function localPoint(x: number, y: number) {
     const rect = space.current?.getBoundingClientRect();
     if (!rect || x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return;
+    if (christmas && rect.width && rect.height) {
+      return { x: (x - rect.left) * size.width / rect.width, y: (y - rect.top) * size.height / rect.height };
+    }
     return { x: x - rect.left, y: y - rect.top };
   }
 
@@ -218,13 +235,19 @@ export default function DeckScreen({
     cursor.cancel();
     drag.current = null;
     setMovingPiece(null);
+    tree.setNearest(null);
     setReplacingId(null);
   }
 
   function previewReplacement({ x, y }: Point) {
     const current = drag.current;
-    if (!current || !full || selected.includes(current.piece)) return;
+    if (!current) return;
     const point = localPoint(x, y);
+    if (christmas) {
+      tree.setNearest(point ? tree.closest(current.piece, point) : null);
+      return;
+    }
+    if (!full || selected.includes(current.piece)) return;
     setReplacingId(point ? findReplacement(current.piece, point).replaced?.piece.id ?? null : null);
   }
 
@@ -249,20 +272,19 @@ export default function DeckScreen({
     if (point) commit(current.piece, point);
   }
 
+  const held = christmas ? movingPiece ?? swap : null;
   const shown = layout;
   const frame = view;
 
   return (
     <Screen className="deck-screen menu-scene" data-game-theme={theme.id}
-      onPointerDownCapture={intro ? () => setIntro(false) : undefined}
-      onKeyDownCapture={intro ? () => setIntro(false) : undefined}
       onPointerMove={move} onPointerUp={end} onPointerCancel={cancelDrag}
       onKeyDown={event => { if (event.key === "Escape") { cancelDrag(); setSwap(null); } }}>
-      {christmas && <Snowfall />}
+      {christmas && <><WinterLandscape /><Snowman /></>}
       <header className="builder-header">
         <BackButton onClick={onCloseDeck} />
         <h1 className="menu-title">덱 구성</h1>
-        <button className="menu-button menu-primary" disabled={basicCount !== maxBase} onClick={onCloseDeck}>
+        <button className="menu-button menu-primary" disabled={basicCount !== maxBase || !!clearingId} onClick={finishDeck}>
           <Check size={18} /> 완료
         </button>
       </header>
@@ -272,22 +294,33 @@ export default function DeckScreen({
             <h2>내 덱</h2>
             <span>기본 <b>{basicCount}/{maxBase}</b></span>
             <span>특수 <b>{specialCount}/{maxSpecial}</b></span>
-            <button className="menu-button" disabled={!!clearingId} onClick={() => {
+            <button className="menu-button" disabled={!!clearingId || tree.intro} onClick={() => {
               setSwap(null);
               setPlaced([]);
-              onRandomizeDeck();
+              if (christmas) tree.randomize();
+              else onRandomizeDeck();
             }}><Shuffle size={16} /> 랜덤 덱 구성</button>
           </div>
-          <Space className="builder-space" ref={space} data-intro={intro || undefined}>
-            {christmas && <ChristmasTree />}
+          <Space className="builder-space" ref={space} data-intro={tree.intro || undefined}>
+            {christmas && <ChristmasTree intro={tree.intro} />}
+            {held && tree.targets(held).map(target => (
+              <button key={target.index} className="branch-target"
+                aria-label={target.item ? blockName(target.item) + " 교체" : (target.index + 1) + "번 가지에 걸기"}
+                data-nearest={target.index === tree.nearest || undefined}
+                style={{ left: target.x, top: target.y }}
+                onClick={() => { tree.hang(held, target.index); setSwap(null); }}>
+                {target.item ? <ArrowLeftRight aria-hidden /> : <Plus aria-hidden />}
+              </button>
+            ))}
             {theme.tileStyle === "cat" && <CatPawDefinition id={pawId} />}
-            {shown.map(({ piece, x, y }, index) => {
+            {shown.map(({ piece, x, y }) => {
               if (christmas && !size.width) return null;
-              const hanger = christmas ? ornament(piece, index, size.width, size.height) : null;
+              const hanger = christmas ? ornament(piece, tree.slots.indexOf(piece.id), size.width, size.height) : null;
               const slot = hanger ?? { left: frame.x + x * frame.step, top: frame.y + y * frame.step, step: frame.step };
               const shape = <PieceShape piece={piece} cellSize={slot.step - 2} cellGap={2} />;
               return (
               <button key={piece.id} className="placed-block"
+                data-new={christmas && tree.added === piece.id || undefined}
                 data-clearing={clearingId === piece.id || undefined}
                 ref={(element) => {
                   if (element) blockElements.current.set(piece.id, element);
@@ -295,14 +328,15 @@ export default function DeckScreen({
                 }}
                 aria-label={blockName(piece) + (swap ? " 교체" : " 덱에서 빼기")}
                 style={{ left: slot.left, top: slot.top, ...(hanger && {
-                  "--cord": `${hanger.cord}px`, "--hook": `${hanger.hook}px`, "--order": shown.length - 1 - index,
+                  "--cord": `${hanger.cord}px`, "--hook": `${hanger.hook}px`,
                 }) }}
                 onClick={() => {
                   if (clearTimer.current) return;
                   if (!swap) return removeWithEffect(piece);
                   if (Boolean(swap.special) !== Boolean(piece.special)) return;
                   const [row, col] = piece.cells[0];
-                  commit(swap, christmas ? { x: slot.left + 2, y: slot.top + 2 } : { x: view.x + (x + col + 0.5) * view.step, y: view.y + (y + row + 0.5) * view.step });
+                  if (christmas) tree.hang(swap, tree.slots.indexOf(piece.id));
+                  else commit(swap, { x: view.x + (x + col + 0.5) * view.step, y: view.y + (y + row + 0.5) * view.step });
                   setSwap(null);
                 }}>
                 {hanger ? (
@@ -356,11 +390,11 @@ export default function DeckScreen({
                   aria-label={blockName(piece) + (active ? " 덱에서 빼기" : " 덱에 넣기")}
                   onPointerDown={event => begin(event, piece)}
                   onLostPointerCapture={cancelDrag}
-                  disabled={!!clearingId}
+                  disabled={!!clearingId || tree.intro}
                   onClick={event => {
                     if (event.detail && dragged.current) return;
                     if (active) remove(piece);
-                    else if (full) setSwap(piece);
+                    else if (christmas || full) setSwap(piece);
                     else commit(piece);
                   }}>
                   {active && <Check className="builder-check" size={16} />}
@@ -374,7 +408,7 @@ export default function DeckScreen({
       </div>
       {movingPiece && <div className="builder-drag" aria-hidden="true"
         ref={cursor.bind}>
-        <PieceShape piece={movingPiece} cellSize={view.step - 2} cellGap={2} />
+        <PieceShape piece={movingPiece} cellSize={christmas ? 16 : view.step - 2} cellGap={2} />
       </div>}
     </Screen>
   );
