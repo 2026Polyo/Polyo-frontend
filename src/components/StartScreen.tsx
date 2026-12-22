@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { ChristmasLights, GiftBadge } from "./ChristmasEvent";
 import MenuBlock from "./MenuBlock";
+import { SantaSleigh } from "./SantaSleigh";
 import { Copy, LogOut, ShoppingCart, Trophy, UserRound } from "lucide-react";
 import type { GameMode } from "../types";
 import type { HardGameRequest } from "../hooks/useHardGameRequest";
@@ -179,6 +180,7 @@ function StartScreen({
             />
           ))}
         </div>
+        {themeId === "theme_christmas" && <SantaSleigh className="start-sleigh" />}
         <h1 id="start-title">
           <button
             id="start-logo-button"

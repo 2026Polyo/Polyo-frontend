@@ -87,6 +87,7 @@ const hang = keyframes`
 `;
 
 export const WinterDeck = styled.main`
+  isolation: isolate;
   && {
     --tree-top: 150px;
     --tree-bottom: 32px;

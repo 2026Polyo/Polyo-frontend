@@ -5,12 +5,20 @@
   padding: 0;
 }
 
+.start-shell[data-game-theme="theme_christmas"] {
+  isolation: isolate;
+}
+
 .start-screen {
   aspect-ratio: 3 / 4;
   container-type: inline-size;
   color: var(--menu-ink);
   position: relative;
   width: min(100%, 75dvh, 680px);
+}
+
+.start-shell[data-game-theme="theme_christmas"] :is(.start-decoration, .start-sleigh) {
+  z-index: 0;
 }
 
 .start-screen h1 {

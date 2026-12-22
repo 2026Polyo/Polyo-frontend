@@ -3,6 +3,7 @@ import { useTreeDeck } from "../hooks/useTreeDeck";
 import { useDragPosition } from "../hooks/useDragPosition";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { ArrowLeftRight, Check, Layers, Plus, Shuffle, Sparkles } from "lucide-react";
+import { SantaSleigh } from "../components/SantaSleigh";
 import { Snowman } from "../components/Snowman";
 import { WinterLandscape } from "../components/WinterLandscape";
 import { BackButton } from "../components/MenuControls";
@@ -280,7 +281,7 @@ export default function DeckScreen({
     <Screen className="deck-screen menu-scene" data-game-theme={theme.id}
       onPointerMove={move} onPointerUp={end} onPointerCancel={cancelDrag}
       onKeyDown={event => { if (event.key === "Escape") { cancelDrag(); setSwap(null); } }}>
-      {christmas && <><WinterLandscape /><Snowman /></>}
+      {christmas && <><WinterLandscape /><Snowman /><SantaSleigh /></>}
       <header className="builder-header">
         <BackButton onClick={onCloseDeck} />
         <h1 className="menu-title">덱 구성</h1>
