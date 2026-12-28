@@ -84,8 +84,8 @@ export function isValidItemType(type: unknown): type is ItemType {
   return ITEM_TYPES.includes(type as ItemType);
 }
 
-export function getRandomItemType(): ItemType {
-  return ITEM_TYPES[Math.floor(Math.random() * ITEM_TYPES.length)];
+export function getRandomItemType(random = Math.random): ItemType {
+  return ITEM_TYPES[Math.floor(random() * ITEM_TYPES.length)];
 }
 
 export function migrateItemSlots(savedGame: SavedGame): ItemSlots {

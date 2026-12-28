@@ -74,30 +74,6 @@ const JellyBatch = memo(function JellyBatch({
   );
   return (
     <div className="jelly-effect-batch" data-effect-id={batch.id}>
-      {batch.bounds && (
-        <div
-          className="jelly-landing"
-          style={{
-            gridRow: `${batch.bounds.row + 1} / span ${batch.bounds.rows}`,
-            gridColumn: `${batch.bounds.col + 1} / span ${batch.bounds.cols}`,
-            gridTemplateRows: `repeat(${batch.bounds.rows}, minmax(0, 1fr))`,
-            gridTemplateColumns: `repeat(${batch.bounds.cols}, minmax(0, 1fr))`,
-          }}
-        >
-          {batch.placed.map((cell) => (
-            <span
-              className="jelly-tile-face"
-              data-special={getSpecialAppearance(cell.color)}
-              key={`${cell.row}-${cell.col}`}
-              style={{
-                gridRow: cell.row - batch.bounds!.row + 1,
-                gridColumn: cell.col - batch.bounds!.col + 1,
-                ...getThemeTileStyle(theme, cell.color),
-              }}
-            />
-          ))}
-        </div>
-      )}
       {batch.placed.map((cell) => (
         <JellyParticles
           key={`drop-${cell.row}-${cell.col}`}
@@ -107,7 +83,9 @@ const JellyBatch = memo(function JellyBatch({
       ))}
       {batch.cleared.map((cell) => (
         <span
-          className="jelly-effect-cell jelly-clear"
+          className={placedKeys.has(`${cell.row}-${cell.col}`)
+            ? "jelly-effect-cell jelly-clear jelly-clear-new"
+            : "jelly-effect-cell jelly-clear"}
           key={`intact-${cell.row}-${cell.col}`}
           style={
             {
@@ -121,12 +99,8 @@ const JellyBatch = memo(function JellyBatch({
           }
         >
           <span
-            className={`jelly-tile-face jelly-clear-intact ${placedKeys.has(`${cell.row}-${cell.col}`) ? "jelly-clear-new" : ""}`}
+            className="jelly-tile-face jelly-clear-intact"
             data-special={getSpecialAppearance(cell.color)}
-            style={{
-              animationDelay: `${placedKeys.has(`${cell.row}-${cell.col}`) ? JELLY_LANDING_MS : 0}ms, ${JELLY_SLASH_MS}ms`,
-              animationDuration: `${placedKeys.has(`${cell.row}-${cell.col}`) ? JELLY_BREAK_MS - JELLY_LANDING_MS : JELLY_BREAK_MS}ms, ${JELLY_BREAK_MS - JELLY_SLASH_MS}ms`,
-            }}
           />
         </span>
       ))}
@@ -174,7 +148,6 @@ export default memo(function JellyBoardEffects({
   const active = useRef<ActiveBatch[]>([]);
   const lastFeedbackId = useRef<number | null>(null);
 
-  // 같은 프레임에서 원래 타일과 낙하 모형을 교체해 첫 프레임의 중복 표시를 막는다.
   useLayoutEffect(() => {
     if (!feedback || reducedMotion) {
       active.current.forEach(({ timer }) => clearTimeout(timer));
@@ -216,6 +189,7 @@ export default memo(function JellyBoardEffects({
       style={
         {
           "--jelly-landing-time": `${JELLY_LANDING_MS}ms`,
+          "--jelly-break-time": `${JELLY_BREAK_MS}ms`,
           "--jelly-slash-time": `${JELLY_SLASH_MS}ms`,
           "--jelly-cut-duration": `${JELLY_BREAK_MS - JELLY_SLASH_MS}ms`,
         } as CSSProperties

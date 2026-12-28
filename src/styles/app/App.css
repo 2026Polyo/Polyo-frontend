@@ -6,6 +6,16 @@
   justify-content: center;
 }
 
+.play-shell {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.play-shell :is(input, textarea, [contenteditable="true"]) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 /* While a block is held, keep the pointer visible as a closed "grabbing" hand. */
 .app-shell.has-cursor-piece,
 .app-shell.has-cursor-piece * {
@@ -20,6 +30,11 @@
   /* Wider so the side columns use the page margins; the board stays centered.
      This gives the left column room to fit 8 augment tiles per row on wide screens. */
   width: min(100%, 1920px);
+}
+
+:is(.game-area, .game-settings-menu) .play-request-error {
+  color: #ffc3c9;
+  text-shadow: 0 1px 3px #390c18, 0 0 3px #390c18;
 }
 
 .board-layout {
@@ -177,14 +192,30 @@
 }
 
 .game-settings-menu {
+  position: relative;
   background: var(--modal-bg);
   border: 1px solid var(--modal-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--modal-shadow-lg);
   display: grid;
   gap: 14px;
-  min-width: 320px;
+  width: min(100%, 320px);
   padding: 28px;
+}
+
+.game-settings-menu .settings-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+
+.game-settings-menu .settings-close,
+.deck-panel:not(.deck-builder) .deck-close {
+  background: var(--modal-surface);
+  border: 1px solid var(--modal-border);
+  color: var(--modal-text);
+  border-radius: 12px;
+  box-shadow: var(--modal-shadow-sm);
 }
 
 .game-settings-title {
@@ -349,10 +380,6 @@
 }
 
 @media (max-width: 460px) {
-  .game-settings-menu {
-    min-width: 0;
-    width: min(100%, 320px);
-  }
 
   .deck-view-button {
     height: 92px;
@@ -641,14 +668,11 @@
   /* Each piece is sized to its own span (longest side, at least 3 cells) so small pieces read
      clearly while a 5-cell line still fits its slot. Slot = tray width minus padding, border and
      the two 10px gaps, split in 3, minus the 6px preview padding on each side. */
-  --solo-piece-span: max(var(--piece-span, 5), 3);
   --mini-cell-size: max(6px, min(
     var(--solo-cell-max, 26px),
-    (((var(--solo-tray-w) - 2 * var(--solo-tray-pad) - 22px) / 3 - 12px) - (var(--solo-piece-span) - 1) * 2px) / var(--solo-piece-span),
-    ((var(--solo-tray-h) - 12px) - (var(--solo-piece-span) - 1) * 2px) / var(--solo-piece-span)
+    ((var(--solo-tray-w) - 2 * var(--solo-tray-pad) - 22px) / 3 - 12px) / var(--preview-units),
+    (var(--solo-tray-h) - 12px) / var(--preview-units)
   )) !important;
-  --mini-cell-gap: 2px !important;
-  gap: 2px;
 }
 
 .solo-play-shell .piece-preview .mini-cell {
@@ -880,3 +904,11 @@
     transform: scale(1);
   }
 }
+
+.game-settings-menu .game-danger,
+.match-shell .game-danger {
+  background: #fff0f1;
+  color: #9e1836;
+  border: 1px solid #ed8796;
+}
+.game-settings-menu .game-danger svg { color: inherit; }

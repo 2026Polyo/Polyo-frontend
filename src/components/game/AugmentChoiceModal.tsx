@@ -3,34 +3,17 @@ import "../../styles/AugmentChoiceModal.css";
 import {
   getAugmentEffectText,
   getAugmentLevel,
-  getAugmentMaxLevel,
   getNextAugmentScore,
 } from "../../features/augments";
 import {
-  AUGMENT_CHOICE_COUNT,
   AUGMENT_TYPE_LABEL,
-  augmentDetails,
 } from "../../mocks/augmentData";
-import { shuffleInPlace } from "../../utils/shuffle";
+import { augmentChoices } from "../../features/normalEngine";
+import { useChoiceIntro } from "../../hooks/useChoiceIntro";
 import type { AugmentDetail, AugmentId, AugmentState } from "../../types";
 
-// Pick `count` distinct augments at random, excluding any augment that has
-// already reached its max level.
-function pickRandomAugments(
-  count: number,
-  augmentState: AugmentState,
-): AugmentDetail[] {
-  const pool = shuffleInPlace(
-    augmentDetails.filter(
-      (augment) =>
-        getAugmentLevel(augmentState, augment.id) <
-        getAugmentMaxLevel(augment.id),
-    ),
-  );
-  return pool.slice(0, Math.min(count, pool.length));
-}
-
 interface AugmentChoiceModalProps {
+  rngState: number;
   augmentState: AugmentState;
   onChoose: (id: AugmentId) => void;
   score: number;
@@ -38,17 +21,20 @@ interface AugmentChoiceModalProps {
 
 export function AugmentChoiceModal({
   augmentState,
+  rngState,
   onChoose,
   score,
 }: AugmentChoiceModalProps) {
   // Roll the offered augments once per modal mount so they stay stable while open.
   const [choices] = useState<AugmentDetail[]>(() =>
-    pickRandomAugments(AUGMENT_CHOICE_COUNT, augmentState),
+    augmentChoices(augmentState, rngState),
   );
+  const { introStyle, cardProps } = useChoiceIntro(onChoose);
 
   return (
     <div
       className="augment-choice-backdrop"
+      style={introStyle}
       role="dialog"
       aria-modal="true"
       aria-labelledby="augment-choice-title"
@@ -68,7 +54,7 @@ export function AugmentChoiceModal({
                 aria-label={`${label} ${nextLevel}레벨 선택: ${getAugmentEffectText(id, nextLevel)}`}
                 className={`augment-choice-card ${isNewAugment ? "new" : ""}`}
                 key={id}
-                onClick={() => onChoose(id)}
+                {...cardProps(id)}
                 type="button"
               >
                 {isNewAugment && (
@@ -78,7 +64,7 @@ export function AugmentChoiceModal({
                   {AUGMENT_TYPE_LABEL[type]}
                 </span>
                 <span className="augment-choice-icon">
-                  <Icon size={48} aria-hidden="true" />
+                  <Icon size="50%" aria-hidden="true" />
                 </span>
                 <span className="augment-choice-title">
                   {label} {nextLevel > 1 ? `${nextLevel}레벨` : ""}

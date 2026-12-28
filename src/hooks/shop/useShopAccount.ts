@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { creditApi, CreditApiError, type ShopAccount } from "../../api";
+import { useReportedError } from "../useReportedError";
 
 const SHOP_ERRORS: Record<string, string> = {
   SHOP_INSUFFICIENT_COIN: "코인이 부족합니다.",
@@ -12,7 +13,7 @@ export function useShopAccount(userId: string | undefined) {
     userId: string;
     data: ShopAccount;
   } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useReportedError();
   const [pending, setPending] = useState(false);
   const request = useRef(0);
   const busy = useRef(false);
@@ -25,11 +26,11 @@ export function useShopAccount(userId: string | undefined) {
     busy.current = true;
     const current = ++request.current;
     setPending(true);
-    setError(null);
     try {
       const data = await action();
       if (request.current !== current) return false;
       setLoaded({ userId, data });
+      setError(null);
       return true;
     } catch (failure) {
       if (request.current === current) {

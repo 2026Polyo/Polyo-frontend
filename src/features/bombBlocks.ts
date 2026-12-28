@@ -14,8 +14,8 @@ export interface BombTemplate extends PieceTemplate {
 // The bomb block can be any polyomino shape. It is placed like a normal block; the explosion
 // is delayed — each of its cells triggers when that cell is cleared by a completed line,
 // wiping the entire row and column through it. The id encodes the shape for solver caching.
-export function createBombTemplate(): BombTemplate {
-  const base = PIECES[Math.floor(Math.random() * PIECES.length)];
+export function createBombTemplate(random = Math.random): BombTemplate {
+  const base = PIECES[Math.floor(random() * PIECES.length)];
   return {
     id: `bomb-${base.id}`,
     cells: base.cells.map(([row, col]) => [row, col]),

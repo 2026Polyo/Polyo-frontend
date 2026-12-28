@@ -26,9 +26,9 @@
   user-select: none;
 }
 
-.piece-preview.selected {
-  background: hsl(202 89% 53% / 0.22);
-  box-shadow: inset 0 0 0 2px hsl(0 0% 100% / 0.9);
+/* Keep the slot clickable for cancellation while the cursor carries its piece. */
+.has-cursor-piece .tray .piece-preview.selected .mini-grid {
+  visibility: hidden;
 }
 
 .piece-preview:focus-visible {
@@ -59,8 +59,6 @@
 
   .piece-preview .mini-grid {
     --mini-cell-size: clamp(10px, 3.3vw, 14px) !important;
-    --mini-cell-gap: 2px !important;
-    gap: 2px;
   }
 
   .piece-preview .mini-cell {

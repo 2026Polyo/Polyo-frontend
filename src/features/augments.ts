@@ -5,6 +5,7 @@ import {
   AUGMENT_DISCOUNT_PER_LEVEL,
   AUGMENT_IDS,
   AUGMENT_MAX_LEVELS,
+  AUGMENT_MAX_TOTAL_LEVEL,
   AUGMENT_SCORE_RATE,
   BOARD_PRESSURE_SCORE_BONUS,
   BOARD_PRESSURE_THRESHOLD,
@@ -161,6 +162,11 @@ export function getTotalAugmentLevels(augmentState: AugmentState): number {
   );
 }
 
+// True once the run has used up its total augment budget (AUGMENT_MAX_TOTAL_LEVEL).
+export function isAugmentLimitReached(augmentState: AugmentState): boolean {
+  return getTotalAugmentLevels(augmentState) >= AUGMENT_MAX_TOTAL_LEVEL;
+}
+
 // Chance (0–1) that placing a block spreads fill into nearby empty cells.
 export function getSpreadFillChance(augmentState: AugmentState): number {
   return Math.min(
@@ -176,9 +182,9 @@ export function getSpreadFillCellCount(augmentState: AugmentState): number {
 }
 
 // Roll the spread-fill effect for a placement; returns the number of cells to fill (0 = no effect).
-export function rollSpreadFill(augmentState: AugmentState): number {
+export function rollSpreadFill(augmentState: AugmentState, random = Math.random): number {
   if (getAugmentLevel(augmentState, "spread-fill") <= 0) return 0;
-  if (Math.random() >= getSpreadFillChance(augmentState)) return 0;
+  if (random() >= getSpreadFillChance(augmentState)) return 0;
   return getSpreadFillCellCount(augmentState);
 }
 
@@ -199,9 +205,9 @@ export function getSpreadClearCount(augmentState: AugmentState): number {
 }
 
 // Roll the spread-clear effect after a line clear; returns the number of extra lines (0 = no effect).
-export function rollSpreadClear(augmentState: AugmentState): number {
+export function rollSpreadClear(augmentState: AugmentState, random = Math.random): number {
   if (getAugmentLevel(augmentState, "spread-clear") <= 0) return 0;
-  if (Math.random() >= getSpreadClearChance(augmentState)) return 0;
+  if (random() >= getSpreadClearChance(augmentState)) return 0;
   return getSpreadClearCount(augmentState);
 }
 
@@ -258,7 +264,7 @@ export function resetAugmentTrayProgress(
 
 export function getNextAugmentStateAfterPlacement(
   augmentState: AugmentState,
-  { cleared, trayCompleted }: { cleared: number; trayCompleted: boolean },
+  { cleared, trayCompleted, bonusActive = false }: { cleared: number; trayCompleted: boolean; bonusActive?: boolean },
 ): AugmentState {
   const retainLevel = getAugmentLevel(augmentState, "combo-retain");
   const trayClearedLine = augmentState.trayClearedLine || cleared > 0;
@@ -268,7 +274,7 @@ export function getNextAugmentStateAfterPlacement(
   let comboRetainCharges =
     cleared > 0 ? retainLevel : augmentState.comboRetainCharges;
   let combo: number;
-  if (trayCompleted && !trayClearedLine) {
+  if (!bonusActive && trayCompleted && !trayClearedLine) {
     if (comboRetainCharges > 0) {
       combo = nextCombo; // keep the combo alive
       comboRetainCharges -= 1;
@@ -288,7 +294,7 @@ export function getNextAugmentStateAfterPlacement(
       cleared > 0 ? 0 : augmentState.placementsSinceClear + 1,
     // item-chain bonus is consumed by this placement.
     itemChainPending: false,
-    trayClearedLine: trayCompleted ? false : trayClearedLine,
+    trayClearedLine: bonusActive ? augmentState.trayClearedLine : trayCompleted ? false : trayClearedLine,
   };
 }
 

@@ -35,6 +35,8 @@ export function createThemeSound(
   const v = variantIndex(variant);
   if (preset === "jelly-clear") return createJellyClearSound(sampleRate, v);
   const duration = getThemeSoundDuration(preset);
+  // Match the output of these two waveforms to the mastered field sounds.
+  const level = preset === "cat-clear" ? 0.505 : 0.62;
   const samples = new Float32Array(Math.ceil(sampleRate * duration));
   let seed = 0x6a656c6c ^ (v * 2654435761);
   for (const char of preset)
@@ -71,7 +73,7 @@ export function createThemeSound(
         Math.exp(-t * 22);
       value = (bounce + skin + pop) * Math.exp(-t * 14);
     }
-    samples[i] = value * edge;
+    samples[i] = value * edge * level;
     peak = Math.max(peak, Math.abs(samples[i]));
   }
   if (peak > 0.65)

@@ -46,6 +46,16 @@ describe("minecraft materials and player scope", () => {
       expect(getMinecraftMaterial(color).id).toBe("diamond_block");
   });
 
+  it("uses WebP for all block faces, mining cracks and particles", () => {
+    const faces = Object.values(MINECRAFT_MATERIALS).flatMap(
+      ({ texture, side, top, bottom }) => [texture, side, top, bottom],
+    );
+    expect(new Set(faces).size).toBe(22);
+    for (const url of [...faces, ...MINING_FRAMES, ...POOF_FRAMES]) {
+      expect(url).toMatch(/\.webp$/);
+    }
+  });
+
   it("keeps distinct TNT faces and uses the crimson surface on the field", () => {
     const tnt = getMinecraftMaterial("bomb");
     expect(new Set([tnt.side, tnt.top, tnt.bottom]).size).toBe(3);

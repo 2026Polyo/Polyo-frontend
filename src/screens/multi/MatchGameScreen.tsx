@@ -1,6 +1,9 @@
 import { Flag, Swords, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AuthUser } from "../../api";
+import ErrorMessage from "../../components/ErrorMessage";
+import { SantaSleigh } from "../../components/SantaSleigh";
+import { useReportedError } from "../../hooks/useReportedError";
 import { Board } from "../../components/game";
 import {
   EmoteIcon,
@@ -13,6 +16,7 @@ import RivalHeldPiece from "../../components/RivalHeldPiece";
 import { ThemeScope, useGameTheme } from "../../components/theme";
 import { CLEAR_HIGHLIGHT_MS, MAX_SNAP_DISTANCE } from "../../constants/config";
 import { CLEAR_TIER_LABEL, getClearTier } from "../../features/clearFeedback";
+import type { FeedbackCell } from "../../features/themes";
 import {
   EMPTY_CURSOR,
   FINISH_REASON_LABELS,
@@ -32,6 +36,7 @@ import type { EmoteBubble } from "../../hooks/useEmoteBubbles";
 import { useComboEffect } from "../../hooks/useComboEffect";
 import { useEmoteBubbles } from "../../hooks/useEmoteBubbles";
 import { useGameAudio } from "../../hooks/useGameAudio";
+import { useThemeAudio } from "../../hooks/useThemeAudio";
 import { useComboStep } from "../../hooks/useComboStep";
 import { useMatchGame } from "../../hooks/useMatchGame";
 import { usePieceSelection } from "../../hooks/usePieceSelection";
@@ -124,7 +129,10 @@ function PlayerTimer({
   );
 }
 
-/** Changes exactly when some board changed, i.e. once per applied move. */
+/**
+ * Changes exactly when some board changed, i.e. once per applied move. The score is not shown in a match,
+ * but it still tells apart a move that clears back to the same board.
+ */
 function moveSignature(game: MatchGameState | null): string {
   return game
     ? game.players
@@ -133,7 +141,23 @@ function moveSignature(game: MatchGameState | null): string {
     : "";
 }
 
-// The match plays on the same board, tray, score and effects as solo mode; only the state comes from the server.
+/** Cells my move cleared ("row-col" keys), colored from my board before the move or else the placed piece. */
+function clearedFeedbackCells(
+  keys: readonly string[],
+  before: BoardType | null,
+  placedColor: string | undefined,
+): FeedbackCell[] {
+  const cells: FeedbackCell[] = [];
+  for (const key of keys) {
+    const [row, col] = key.split("-").map(Number);
+    const color = before?.[row]?.[col] ?? placedColor;
+    if (Number.isInteger(row) && Number.isInteger(col) && color)
+      cells.push({ row, col, color });
+  }
+  return cells;
+}
+
+// The match plays on the same board, tray and effects as solo mode, without a score; only the state comes from the server.
 function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
   const theme = useGameTheme();
   const emoteBubbles = useEmoteBubbles();
@@ -162,10 +186,17 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
   const rivalBoardRef = useRef<HTMLDivElement>(null);
   const arenaRef = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState(false);
-  const [leaveError, setLeaveError] = useState("");
+  const [leaveError, setLeaveError] = useReportedError();
   const leaveControllerRef = useRef<AbortController | null>(null);
   useEffect(() => () => leaveControllerRef.current?.abort(), []);
+  // My moves use my equipped theme's sounds; the rival's moves use the shared classic sounds,
+  // matching how their board is drawn. Inactive until the first state arrives so themed cues preload.
+  const myAudio = useThemeAudio(theme.id, game?.status === "PLAYING");
   const audio = useGameAudio();
+  // Color of the piece I last sent, for themes that pick a material sound by color.
+  const placedColorRef = useRef<string | undefined>(undefined);
+  // My board before the latest move, to recover the colors of the cells it cleared.
+  const prevMyBoardRef = useRef<BoardType | null>(null);
   // Both players' clears share one combo sound that never resets during the match, as before.
   const comboStep = useComboStep();
   const {
@@ -190,9 +221,9 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
     if (myTurn && !wasMyTurnRef.current) pulseTurnLabel("MY TURN");
     wasMyTurnRef.current = myTurn;
   }, [myTurn, pulseTurnLabel]);
-  // True from sending PLACE until the server answers, so a second drop cannot send a duplicate move.
-  const [placing, setPlacing] = useState(false);
-  const canMove = myTurn && !placing;
+  // Keep the submitted slot empty and prevent a duplicate drop until PLACE resolves.
+  const [placingId, setPlacingId] = useState<string | null>(null);
+  const canMove = myTurn && placingId === null;
   const myBoard = me?.board ?? EMPTY_BOARD;
   const availablePieces = useMemo(
     () =>
@@ -203,23 +234,25 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
   );
 
   useEffect(() => {
-    setPlacing(false);
+    setPlacingId(null);
   }, [game, match.message]);
 
   useEffect(() => {
-    if (!placing) return undefined;
+    if (placingId === null) return undefined;
     // Fallback for an answer that never changes state (e.g. the same error twice).
-    const timer = setTimeout(() => setPlacing(false), PLACE_TIMEOUT_MS);
+    const timer = setTimeout(() => setPlacingId(null), PLACE_TIMEOUT_MS);
     return () => clearTimeout(timer);
-  }, [placing]);
+  }, [placingId]);
 
   // usePieceSelection calls this on drop; the piece leaves the tray when the server's next state arrives.
   const clearSelectionRef = useRef<() => void>(() => undefined);
   const onPlace = useCallback(
     (piece: PieceInstance, row: number, col: number) => {
       audio.resume();
-      setPlacing(true);
-      match.place(piece.uid, row, col);
+      if (match.place(piece.uid, row, col)) {
+        placedColorRef.current = piece.color;
+        setPlacingId(piece.uid);
+      }
       clearSelectionRef.current();
     },
     [audio, match],
@@ -304,15 +337,31 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
   useEffect(() => {
     const previous = lastSignatureRef.current;
     lastSignatureRef.current = signature;
+    const prevMyBoard = prevMyBoardRef.current;
+    prevMyBoardRef.current = me?.board ?? null;
     const move = game?.lastMove;
     if (!previous || !move || previous === signature) return undefined;
-    audio.play("placement");
+    const mine = move.userId === user.id;
+    const placedColor = mine ? placedColorRef.current : undefined;
+    if (mine) myAudio.play("placement", { color: placedColor });
+    else audio.play("placement");
     if (move.cleared === 0) return undefined;
-    audio.play("clear", {
+    const clear = {
       cleared: move.cleared,
       comboStep: comboStep.advance(move.cleared),
-    });
-    if (move.userId === user.id) {
+    };
+    if (mine)
+      myAudio.play("clear", {
+        ...clear,
+        removedCells: move.clearingCells.length,
+        cells: clearedFeedbackCells(
+          move.clearingCells,
+          prevMyBoard,
+          placedColor,
+        ),
+      });
+    else audio.play("clear", clear);
+    if (mine) {
       const tier = getClearTier(move.cleared);
       if (tier) pulseClearLabel(CLEAR_TIER_LABEL[tier]);
     }
@@ -359,7 +408,6 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
   async function leaveRoom() {
     if (leaving) return;
     setLeaving(true);
-    setLeaveError("");
     const controller = new AbortController();
     leaveControllerRef.current = controller;
     try {
@@ -385,14 +433,20 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
 
   // My own leave also closes my socket with ROOM_CLOSED; that one is not news to me.
   if (match.closedReason && !leaving) {
+    const leftRoom = match.closedReason === "LEFT_ROOM";
     return (
       <main
         className="create-room-screen menu-scene match-screen"
         data-game-theme={theme.id}
       >
-        <section className="match-waiting">
-          <h1>방이 닫혔어요.</h1>
-          <p role="alert">{ROOM_CLOSED_MESSAGES[match.closedReason]}</p>
+        {theme.id === "theme_christmas" && <SantaSleigh />}
+        <section className={leftRoom ? "match-waiting match-exited" : "match-waiting"}>
+          <p
+            className={leftRoom ? undefined : "error-message error-message-on-background"}
+            role={leftRoom ? "status" : "alert"}
+          >
+            {ROOM_CLOSED_MESSAGES[match.closedReason]}
+          </p>
           <button className="primary-action" onClick={onExit} type="button">
             방 목록으로
           </button>
@@ -407,9 +461,11 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
         className="create-room-screen menu-scene match-screen"
         data-game-theme={theme.id}
       >
+        {theme.id === "theme_christmas" && <SantaSleigh />}
         <section className="match-waiting">
-          <h1>대전에 접속하지 못했어요.</h1>
-          <p role="alert">{match.fatalError}</p>
+          <p className="error-message error-message-on-background" role="alert">
+            대전에 접속하지 못했어요. {match.fatalError}
+          </p>
           <button className="primary-action" onClick={onExit} type="button">
             방 목록으로
           </button>
@@ -455,14 +511,14 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
 
   return (
     <main
-      className={`app-shell play-shell match-shell${selection.cursorPoint ? " has-cursor-piece" : ""}`}
+      className={`app-shell play-shell match-shell${selection.cursorVisible ? " has-cursor-piece" : ""}`}
       data-game-theme={theme.id}
     >
       {playing && (
         <div className="match-corner-actions">
           <EmotePicker disabled={!match.connected} onPick={pickEmote} />
           <button
-            className="secondary-action match-forfeit"
+            className="secondary-action match-forfeit game-danger"
             onClick={match.forfeit}
             type="button"
           >
@@ -525,9 +581,6 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
                 <div className="match-player-heading">
                   <strong>{me.nickname}</strong>
                   <span className="match-player-tag">나</span>
-                  <span className="match-player-score">
-                    {me.score.toLocaleString()}점
-                  </span>
                 </div>
                 <div className="board-combo-stage">
                   <Board
@@ -573,9 +626,6 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
                 {timer}
                 <div className="match-player-heading">
                   <strong>{rival.nickname}</strong>
-                  <span className="match-player-score">
-                    {rival.score.toLocaleString()}점
-                  </span>
                   {!rival.connected && (
                     <span className="match-disconnected">
                       <WifiOff aria-hidden="true" size={14} />
@@ -621,7 +671,8 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
             onEmptySlotClick={selection.clearSelection}
             onPieceActivate={selection.handlePieceActivate}
             onPieceSelect={selection.handlePieceSelect}
-            // On the rival's turn my tray is disabled, so its highlight shows the block they hold.
+            placingId={placingId}
+            // The shared tray leaves the carried piece's slot empty for either player.
             selectedId={
               myTurn
                 ? (selectedPiece?.uid ?? null)
@@ -651,9 +702,7 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
           )}
         </div>
         {match.message && (
-          <p className="match-error" role="alert">
-            {match.message}
-          </p>
+          <ErrorMessage className="error-message-on-background match-error" error={match.message} />
         )}
         <p className="placement-hint" aria-live="polite">
           {!myTurn
@@ -663,14 +712,14 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
               : "블록을 끌어 놓거나, 블록과 놓을 칸을 차례로 누르세요"}
         </p>
         {selection.cursorPiece &&
-          selection.cursorPoint &&
+          selection.cursorVisible &&
           selection.cursorAnchorOffset && (
             <div
               className={`cursor-piece ${selection.invalidPreview ? "invalid" : ""}`}
+              ref={selection.cursorRef}
               style={{
-                left: selection.cursorPoint.x,
-                top: selection.cursorPoint.y,
-                transform: `translate(-${selection.cursorAnchorOffset.x}px, -${selection.cursorAnchorOffset.y}px)`,
+                marginLeft: -selection.cursorAnchorOffset.x,
+                marginTop: -selection.cursorAnchorOffset.y,
               }}
             >
               <PieceShape
@@ -690,24 +739,12 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
           aria-modal="true"
           aria-labelledby="match-result-title"
         >
-          <div className="game-over-score" aria-label="내 점수">
-            <span>{me.nickname}</span>
-            <strong>{me.score}</strong>
-          </div>
           <h2 id="match-result-title">{won ? "승리!" : "패배"}</h2>
           <p className="match-result-reason">
             {game.finishReason ? FINISH_REASON_LABELS[game.finishReason] : ""}
           </p>
           {trophyResult && <TrophyReward result={trophyResult} />}
-          <div className="game-over-best" aria-label="상대 점수">
-            <span>{rival.nickname}</span>
-            <strong>{rival.score}</strong>
-          </div>
-          {leaveError && (
-            <p className="match-result-error" role="alert">
-              {leaveError}
-            </p>
-          )}
+          {leaveError && <ErrorMessage error={leaveError} />}
           <div className="game-over-actions">
             {/* The room stays after a game: both go back to the waiting room to ready and start again. */}
             <button

@@ -18,6 +18,8 @@ export function createNeonSound(
     throw new RangeError("Unsupported audio sample rate");
   }
   const duration = NEON_SOUND_DURATION[preset];
+  // Calibrated on the generated PCM to match the mastered field sounds.
+  const level = preset === "neon-placement" ? 0.446 : 0.495;
   const samples = new Float32Array(Math.ceil(duration * sampleRate));
   let seed = 0x6e656f6e;
   let phase = 0;
@@ -52,7 +54,7 @@ export function createNeonSound(
           noise * grainEnvelope * 0.12) *
         (1 - progress) ** 1.4;
     }
-    samples[i] = value * edge * 0.65;
+    samples[i] = value * edge * level;
   }
   return samples;
 }

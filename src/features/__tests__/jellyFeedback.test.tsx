@@ -1,3 +1,4 @@
+import Board from "../../components/game/Board";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ThemeScope } from "../../components/theme";
@@ -52,7 +53,7 @@ describe("jelly visual feedback", () => {
     ]);
   });
 
-  it("keeps a sparse piece together inside its true bounds without changing feedback", () => {
+  it("keeps the original coordinates of sparse pieces without mutating feedback", () => {
     const feedback = {
       id: 7,
       placed: [cell(3, 4), cell(4, 4), cell(4, 5)],
@@ -60,14 +61,39 @@ describe("jelly visual feedback", () => {
     };
     const original = structuredClone(feedback);
     const batch = createJellyEffectBatch(feedback);
-    expect(batch.bounds).toEqual({ row: 3, col: 4, rows: 2, cols: 2 });
+    expect(batch.placed.map(({row, col}) => [row, col])).toEqual([[3, 4], [4, 4], [4, 5]]);
     expect(batch.placed).toHaveLength(3);
     expect(batch.slashes).toEqual([]);
     batch.placed[0].color = "rose";
     expect(feedback).toEqual(original);
     expect(
-      createJellyEffectBatch({ id: 8, placed: [], cleared: [] }).bounds,
-    ).toBeNull();
+      createJellyEffectBatch({ id: 8, placed: [], cleared: [] }).placed,
+    ).toEqual([]);
+  });
+
+  it("lands only surviving tiles directly on the board, leaving clears to the effect layer", () => {
+    const board = Array.from({ length: 8 }, () => Array(8).fill(null));
+    board[0][0] = board[1][0] = board[2][0] = "cyan";
+    const markup = renderToStaticMarkup(
+      <ThemeScope themeId="theme_jelly">
+        <Board
+          board={board}
+          boardRef={{ current: null }}
+          feedback={{ id: 1, placed: [cell(0, 0), cell(1, 0)], cleared: [cell(0, 0)] }}
+          clearingCells={new Set(["0-0"])}
+          selectedPiece={null}
+          hoverCell={null}
+          previewCells={new Set()}
+          previewClearingCells={new Set()}
+          onCellClick={vi.fn()}
+          onCellEnter={vi.fn()}
+          onCellLeave={vi.fn()}
+        />
+      </ThemeScope>,
+    );
+    expect(markup.match(/jelly-tile-land/g)).toHaveLength(1);
+    expect(markup).toMatch(/data-cell-key="1-0"[^>]*data-jelly-placed="true"/);
+    expect(markup).not.toContain("jelly-tile-reveal");
   });
 
   it("varies droplets across all quadrants, sizes and distances", () => {

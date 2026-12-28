@@ -8,6 +8,7 @@ import {
   type CatRegion,
   type CatExpression as Expression,
 } from "../../features/themes";
+import CatSurfaces from "./CatSurfaces";
 import CatExpression from "./CatExpression";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
 import { catConnectionGroup, getCatCoatStyle } from "../../features/themes";
@@ -32,6 +33,7 @@ export default function CatDecorations({
   identity,
   board,
   specialPieceGroups,
+  preview,
   color,
 }: {
   cells: readonly CatCell[];
@@ -40,6 +42,7 @@ export default function CatDecorations({
   identity?: string;
   board?: Board;
   specialPieceGroups?: SpecialPieceGroups;
+  preview?: { cells: CatCell[]; color: string };
   color?: string;
 }) {
   const [localSeed] = useState(() =>
@@ -68,6 +71,14 @@ export default function CatDecorations({
       })),
     [regions, seed, color, board],
   );
+  // Keep outgoing face animations separate from the current board outline.
+  const surfaces = useMemo(() => {
+    if (!preview) return desired;
+    const pending = getCatRegions(preview.cells).map((region) => ({
+      region, color: preview.color, preview: true,
+    }));
+    return [...desired, ...pending];
+  }, [desired, preview]);
   const [decorations, setDecorations] = useState<Decoration[]>(() =>
     desired.map((item) => ({ ...item, phase: "enter" })),
   );
@@ -103,6 +114,7 @@ export default function CatDecorations({
       }}
       aria-hidden="true"
     >
+      <CatSurfaces rows={rows} cols={cols} surfaces={surfaces} />
       {decorations.map(
         ({ region, key, expression, phase, color: coatColor }) => {
           const r = Math.floor(region.face.row),

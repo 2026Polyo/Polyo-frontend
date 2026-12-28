@@ -89,6 +89,7 @@
 
 * {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
 ::selection {
@@ -102,7 +103,7 @@
 
 body {
   margin: 0;
-  min-width: 320px;
+  min-width: min(320px, 100%);
   min-height: 100vh;
   color: var(--text-body);
   background: #ffffff;
@@ -118,7 +119,7 @@ button {
     filter 140ms ease;
 }
 
-button:not(:disabled):hover {
+button:not(:disabled):not(.board-cell):hover {
   filter: brightness(1.03);
   transform: translateY(-1px);
 }
@@ -158,16 +159,19 @@ textarea:focus {
   box-shadow: 0 0 0 4px hsl(200 92% 64% / 0.14);
 }
 
+/* Page content only slides in: a fade from opacity 0 keeps the browser from
+   counting it as painted, which delays Largest Contentful Paint until the end. */
 :where(
     .auth-card,
     .create-room-card,
     .ranking-card,
     .shop-products,
-    .multiplayer-panel,
-    .profile-panel,
-    .deck-panel,
-    .game-settings-menu
+    .multiplayer-panel
   ) {
+  animation: page-enter 260ms ease-out both;
+}
+
+:where(.profile-panel, .deck-panel, .game-settings-menu) {
   animation: card-enter 260ms ease-out both;
 }
 
@@ -187,7 +191,7 @@ textarea:focus {
   transform: translateY(0) scale(0.995);
 }
 
-:where(.ranking-tab, .auth-tab, .start-menu-action, .deck-view-button) {
+:where(.ranking-tab, .auth-tab, .deck-view-button) {
   transition:
     transform 160ms ease,
     background-color 160ms ease,
@@ -195,30 +199,9 @@ textarea:focus {
     box-shadow 160ms ease;
 }
 
-.route-transition > * {
-  animation: page-content-enter 280ms ease-out both;
-}
-
-.route-transition {
-  animation: route-enter 240ms ease-out both;
-  width: 100%;
-}
-
 [role="dialog"],
 dialog[open] {
   animation: dialog-enter 180ms ease-out both;
-}
-
-@keyframes route-enter {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 @keyframes dialog-enter {
@@ -233,15 +216,13 @@ dialog[open] {
   }
 }
 
-@keyframes page-content-enter {
+@keyframes page-enter {
   from {
-    opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px) scale(0.99);
   }
 
   to {
-    opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -269,6 +250,29 @@ p {
   color: var(--text-body);
   font-size: 0.98rem;
   margin: 0;
+}
+
+.error-message {
+  color: #b52242;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.error-message-on-background {
+  color: #ffc3c9;
+  text-shadow: 0 1px 3px #390c18, 0 0 3px #390c18;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .error-message {
+    animation: error-message-enter 220ms ease-out;
+  }
+
+  @keyframes error-message-enter {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect } from "react";
+import { preloadJellyTextures } from "../../features/themes/jellyTextures";
+import { createContext, useContext, useEffect, useLayoutEffect } from "react";
 import type { ReactNode } from "react";
 import {
   CLASSIC_THEME,
@@ -15,6 +16,9 @@ export function ThemeScope({
   themeId: string;
   children: ReactNode;
 }) {
+  useLayoutEffect(() => {
+    if (themeId === "theme_jelly") void preloadJellyTextures();
+  }, [themeId]);
   useEffect(() => {
     if (themeId === "theme_minecraft") preloadMinecraftTextures();
   }, [themeId]);

@@ -12,13 +12,13 @@ const themePlayer = () => ({ play: vi.fn(), resume: vi.fn(), dispose: vi.fn() })
 
 describe("common effects with themed field audio", () => {
   it.each(["theme_classic", "theme_neon", "theme_jelly", "theme_minecraft", "theme_cat"])(
-    "%s keeps buttons, popups and game-over shared", id => {
+    "%s keeps popups and game-over shared", id => {
       const shared = sharedAudio();
       const theme = themePlayer();
       const audio = routeThemeAudio(shared, () => theme, getGameTheme(id).soundMode === "custom");
-      audio.resume(); audio.play("pop"); audio.play("popup"); audio.play("gameOver");
+      audio.resume(); audio.play("popup"); audio.play("gameOver");
       expect(shared.resume).toHaveBeenCalledOnce();
-      expect(shared.calls.mock.calls).toEqual([["pop"], ["popup"], ["gameOver"]]);
+      expect(shared.calls.mock.calls).toEqual([["popup"], ["gameOver"]]);
       expect(theme.play).not.toHaveBeenCalled();
     },
   );

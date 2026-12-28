@@ -1,3 +1,4 @@
+import { CloseButton } from "./MenuControls";
 import { Home, LogOut, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -43,12 +44,13 @@ function GameSettingsMenu({
             className="game-settings-menu"
             onClick={(event) => event.stopPropagation()}
           >
+            <CloseButton className="settings-close" onClick={onClose} />
             <strong id="settings-title" className="game-settings-title">
               설정
             </strong>
             {status}
             <button
-              className="game-settings-menu-button"
+              className="game-settings-menu-button game-danger"
               onClick={onQuit}
               type="button"
             >
@@ -61,7 +63,7 @@ function GameSettingsMenu({
               type="button"
             >
               <Home size={18} aria-hidden="true" />
-              <span>홈</span>
+              <span>메인으로</span>
             </button>
           </section>
         </div>

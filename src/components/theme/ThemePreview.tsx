@@ -1,10 +1,10 @@
+import { useEffect } from "react";
+import { preloadJellyTextures } from "../../features/themes/jellyTextures";
 import { getThemePresentation } from "../../features/themePresentation";
-import { getGameTheme } from "../../features/themes";
+import { getGameTheme, getThemeTileStyle } from "../../features/themes";
 import ThemeFieldBackground from "./ThemeFieldBackground";
 import type { CSSProperties } from "react";
 import MinecraftTile from "./MinecraftTile";
-import CatTile from "./CatTile";
-import { getCatConnections } from "../../features/themes";
 import CatDecorations from "./CatDecorations";
 import type { CatCell } from "../../features/themes";
 
@@ -25,13 +25,17 @@ const CAT_PREVIEW_CELLS = PREVIEW_CELLS.flatMap((cell, index) =>
 
 export default function ThemePreview({ themeId }: { themeId: string }) {
   const { colors, glow, jelly, minecraft, cat } = getThemePresentation(themeId);
-  const background = getGameTheme(themeId).background;
+  const theme = getGameTheme(themeId);
+  const background = theme.background;
+  useEffect(() => {
+    if (jelly) void preloadJellyTextures();
+  }, [jelly]);
   const cells = PREVIEW_CELLS;
   const rows = cells.length / 8;
 
   return (
     <div
-      className={`shop-preview ${glow ? "shop-preview-neon" : ""} ${jelly ? "shop-preview-jelly" : ""} ${minecraft ? "shop-preview-minecraft" : ""} ${cat ? "shop-preview-cat" : ""}`}
+      className={`shop-preview ${themeId === "theme_christmas" ? "shop-preview-christmas" : ""} ${glow ? "shop-preview-neon" : ""} ${jelly ? "shop-preview-jelly" : ""} ${minecraft ? "shop-preview-minecraft" : ""} ${cat ? "shop-preview-cat" : ""}`}
       aria-hidden="true"
     >
       <div className="shop-preview-board">
@@ -49,27 +53,11 @@ export default function ThemePreview({ themeId }: { themeId: string }) {
                         ? "transparent"
                         : colors[cell],
                     color: colors[cell],
-                    ...(jelly ? { "--theme-tile-color": colors[cell] } : {}),
+                    ...(jelly && getThemeTileStyle(theme, ["cyan", "lime", "amber", "violet", "rose"][cell])),
                   } as CSSProperties)
                 : undefined
             }
           >
-            {cat && cell >= 0 && (
-              <CatTile
-                row={Math.floor(index / 8)}
-                col={index % 8}
-                joined={getCatConnections(
-                  (r, c) =>
-                    r >= 0 &&
-                    r < rows &&
-                    c >= 0 &&
-                    c < 8 &&
-                    cells[r * 8 + c] >= 0,
-                  Math.floor(index / 8),
-                  index % 8,
-                )}
-              />
-            )}
             {minecraft && cell >= 0 && (
               <MinecraftTile
                 color={["cyan", "lime", "amber", "violet", "pink"][cell]}

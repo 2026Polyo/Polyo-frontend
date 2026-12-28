@@ -18,6 +18,21 @@ export interface ThemePage {
 const PREVIEW_PAGE_SIZE = 6;
 const SUPPORTED_SORTS = ["name,asc", "price,asc", "price,desc"];
 
+export const DEFAULT_THEME_ID = "theme_classic";
+
+// The default theme is always available without a purchase record.
+export function displayThemes(page: ThemePage, sort: string, christmas = false): ShopTheme[] {
+  const items = page.items.filter((item) => item.themeId !== DEFAULT_THEME_ID && item.themeId !== "theme_christmas");
+  const targetPage = sort === "price,desc" ? Math.max(1, page.totalPages) : 1;
+  if (page.page === targetPage) {
+    items.push({ themeId: DEFAULT_THEME_ID, name: "기본 테마", price: 0 });
+  }
+  if (christmas && page.page === targetPage) {
+    items.push({ themeId: "theme_christmas", name: "크리스마스", price: 0 });
+  }
+  return items.sort((a, b) => compareThemes(a, b, sort));
+}
+
 function compareThemes(
   left: ShopTheme,
   right: ShopTheme,

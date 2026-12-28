@@ -1,6 +1,7 @@
 import type { GameRewardSession } from "../features/gameReward";
 import { useGameReward } from "../hooks/useGameReward";
 import CoinReward, { type CoinRewardProps } from "./CoinReward";
+import ErrorMessage from "./ErrorMessage";
 
 interface GameRewardStatusProps extends Omit<CoinRewardProps, "amount"> {
   session: GameRewardSession;
@@ -17,16 +18,18 @@ export default function GameRewardStatus({
   if (state.status === "success")
     return <CoinReward amount={state.reward.earnedCoin} {...displayProps} />;
   if (!showStatus) return null;
-  if (state.status === "idle" || state.status === "pending")
+  if (state.status === "ineligible") return null;
+  const error = state.status === "pending" ? state.previousError : state;
+  if (error?.status !== "error")
     return <p role="status">코인 보상을 확인하는 중입니다.</p>;
-  if (state.status !== "error") return null;
   return (
     <div>
-      <p role="alert">{state.message}</p>
-      {state.retryable && (
+      <ErrorMessage error={error} />
+      {error.retryable && (
         <button
           type="button"
           className="secondary-action"
+          disabled={state.status === "pending"}
           onClick={() => void retry()}
         >
           보상 다시 확인

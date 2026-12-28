@@ -152,11 +152,13 @@ export function getSpreadFillCells(
   row: number,
   col: number,
   count: number,
+  random = Math.random,
 ): PlacementPosition[] {
   if (count <= 0) return [];
 
   const candidates = shuffleInPlace(
     findEmptyNeighbors(board, piece, row, col, ADJACENT_DELTAS),
+    random,
   );
   return candidates.slice(0, count);
 }

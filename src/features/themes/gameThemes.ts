@@ -1,4 +1,6 @@
-import spaceImage from "../../asset/theme/neon-space.jpg";
+import { jellyTexture } from "./jellyTextures";
+import spaceImage from "../../asset/theme/neon-space-desktop.webp";
+import mobileSpaceImage from "../../asset/theme/neon-space-mobile.webp";
 import catMeow from "../../asset/sound/cat/meow.mp3";
 import type { CSSProperties } from "react";
 import { MINECRAFT_MATERIALS } from "./minecraftMaterials";
@@ -7,6 +9,7 @@ import type { ThemeSynthPreset } from "./themeSoundSynthesis";
 import type { FileSoundCue, FilesSoundCue } from "../audio/types";
 
 export type GameThemeId =
+  | "theme_christmas"
   | "theme_classic"
   | "theme_neon"
   | "theme_jelly"
@@ -36,6 +39,7 @@ export interface GameTheme {
   sounds: Readonly<Record<ThemeSoundEvent, ThemeSoundCue | null>>;
   background: {
     src: string;
+    mobileSrc?: string;
     // 원본의 주 피사체를 화면의 지정 지점에 고정한다. 모든 값은 백분율이다.
     focalPoint: { x: number; y: number };
     position: { x: number; y: number };
@@ -52,6 +56,17 @@ export const CLASSIC_THEME: GameTheme = {
   soundMode: "legacy",
   sounds: { placement: null, clear: null },
   background: null,
+};
+
+export const CHRISTMAS_THEME: GameTheme = {
+  ...CLASSIC_THEME,
+  id: "theme_christmas",
+  name: "크리스마스",
+  palette: {
+    cyan: "#74d5ec", lime: "#40be86", amber: "#ffcb53", rose: "#ed4053",
+    violet: "#dedbff", blue: "#4a9bea", teal: "#18a389", orange: "#ff8844",
+    pink: "#ff899d", green: "#20945e", indigo: "#657bc4",
+  },
 };
 
 export const NEON_THEME: GameTheme = {
@@ -81,14 +96,16 @@ export const NEON_THEME: GameTheme = {
   effects: "pixel",
   soundMode: "custom",
   sounds: {
-    placement: { kind: "synth", preset: "neon-placement", volume: 0.28 },
-    clear: { kind: "synth", preset: "neon-clear", volume: 0.32 },
+    placement: { kind: "synth", preset: "neon-placement", volume: 1 },
+    clear: { kind: "synth", preset: "neon-clear", volume: 1 },
   },
   background: {
     src: spaceImage,
-    focalPoint: { x: 67, y: 39.5 },
+    mobileSrc: mobileSpaceImage,
+    // 기존 2560×1747 사진에서 필드 주변 1152px만 남긴 뒤에도 같은 구도를 유지한다.
+    focalPoint: { x: 42.03125, y: 40.023 },
     position: { x: 42, y: 40 },
-    height: 160,
+    height: (160 * 1152) / 1747,
   },
 };
 
@@ -122,10 +139,10 @@ export const JELLY_THEME: GameTheme = {
     placement: {
       kind: "synth",
       preset: "jelly-placement",
-      volume: 0.52,
+      volume: 1,
       variants: 3,
     },
-    clear: { kind: "synth", preset: "jelly-clear", volume: 0.48, variants: 2 },
+    clear: { kind: "synth", preset: "jelly-clear", volume: 1, variants: 2 },
   },
   background: null,
 };
@@ -143,8 +160,8 @@ export const MINECRAFT_THEME: GameTheme = {
   effects: "minecraft",
   soundMode: "custom",
   sounds: {
-    placement: { kind: "minecraft", volume: 0.46 },
-    clear: { kind: "minecraft", volume: 0.4 },
+    placement: { kind: "minecraft", volume: 1 },
+    clear: { kind: "minecraft", volume: 1 },
   },
   background: null,
 };
@@ -162,18 +179,19 @@ export const CAT_THEME: GameTheme = {
     placement: {
       kind: "file",
       src: catMeow,
-      volume: 0.5,
+      volume: 1,
       playbackRates: [-3, -1.5, 0, 1.5, 3].map(
         (semitones) => 2 ** (semitones / 12),
       ),
     },
-    clear: { kind: "synth", preset: "cat-clear", volume: 0.35, variants: 3 },
+    clear: { kind: "synth", preset: "cat-clear", volume: 1, variants: 3 },
   },
   background: null,
 };
 
 /** 서버 ID와 외형 정의를 연결하는 접점. 미지원 ID는 기본 테마로 표시한다. */
 export function getGameTheme(themeId?: string): GameTheme {
+  if (themeId === CHRISTMAS_THEME.id) return CHRISTMAS_THEME;
   if (themeId === NEON_THEME.id) return NEON_THEME;
   if (themeId === JELLY_THEME.id) return JELLY_THEME;
   if (themeId === MINECRAFT_THEME.id) return MINECRAFT_THEME;
@@ -191,9 +209,10 @@ export function getThemeTileStyle(
   theme: GameTheme,
   color?: string | null,
 ): CSSProperties | undefined {
-  if (theme.tileStyle === "classic" || !color) return undefined;
+  if (!color || (theme.tileStyle === "classic" && !theme.palette[color])) return undefined;
   return {
     "--theme-tile-color": getThemeTileColor(theme, color),
+    ...(theme.tileStyle === "jelly" && { "--jelly-texture": `url("${jellyTexture(color)}")` }),
   } as CSSProperties;
 }
 

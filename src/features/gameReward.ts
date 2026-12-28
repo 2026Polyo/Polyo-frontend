@@ -1,9 +1,13 @@
 import { CreditApiError, isGameReward, type GameReward } from "../api";
+import { reportError, type ReportedError } from "../utils/reportedError";
+
+type GameRewardError = ReportedError & { status: "error"; retryable: boolean };
 
 export type GameRewardState =
-  | { status: "idle" | "pending" | "ineligible" }
+  | { status: "idle" | "ineligible" }
+  | { status: "pending"; previousError?: GameRewardError }
   | { status: "success"; reward: GameReward }
-  | { status: "error"; message: string; retryable: boolean };
+  | GameRewardError;
 
 export interface RewardGame {
   gameId: string;
@@ -75,7 +79,7 @@ export function createGameRewardSession(
         : new CreditApiError("CREDIT_NETWORK_ERROR", 0, true);
     publish({
       status: "error",
-      message: getErrorMessage(failure),
+      ...reportError(state.status === "pending" ? state.previousError : null, getErrorMessage(failure)),
       retryable: failure.retryable,
     });
   }
@@ -92,7 +96,9 @@ export function createGameRewardSession(
       .finally(() => {
         pending = null;
       });
-    publish({ status: "pending" });
+    publish(state.status === "error"
+      ? { status: "pending", previousError: state }
+      : { status: "pending" });
     return pending;
   }
 

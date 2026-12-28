@@ -5,6 +5,7 @@ import type {
   MatchRoomPage,
 } from "../features/multi";
 import { MatchRoomApiError } from "../features/multi";
+import { useReportedError } from "./useReportedError";
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof MatchRoomApiError ? error.message : fallback;
@@ -15,8 +16,8 @@ export function useMatchRoomLobby(api: MatchRoomApi) {
   const [revision, setRevision] = useState(0);
   const [data, setData] = useState<MatchRoomPage | null>(null);
   const [loading, setLoading] = useState(true);
-  const [listError, setListError] = useState<string | null>(null);
-  const [joinError, setJoinError] = useState<string | null>(null);
+  const [listError, setListError] = useReportedError();
+  const [joinError, setJoinError] = useReportedError();
   const [joining, setJoining] = useState(false);
   const [joiningRoomId, setJoiningRoomId] = useState<number | null>(null);
   const [joinedRoom, setJoinedRoom] = useState<MatchRoomDetails | null>(null);
@@ -26,12 +27,13 @@ export function useMatchRoomLobby(api: MatchRoomApi) {
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
-    setListError(null);
     setData(null);
     void api
       .list(page, controller.signal)
       .then((result) => {
-        if (!controller.signal.aborted) setData(result);
+        if (controller.signal.aborted) return;
+        setData(result);
+        setListError(null);
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted)
@@ -46,7 +48,7 @@ export function useMatchRoomLobby(api: MatchRoomApi) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [api, page, revision]);
+  }, [api, page, revision, setListError]);
 
   useEffect(() => () => joinRequestRef.current?.abort(), []);
 
@@ -59,11 +61,11 @@ export function useMatchRoomLobby(api: MatchRoomApi) {
     joinRequestRef.current = controller;
     setJoining(true);
     setJoiningRoomId(roomId);
-    setJoinError(null);
     try {
       const result = await request(controller.signal);
       if (controller.signal.aborted) return false;
       joinedRef.current = true;
+      setJoinError(null);
       setJoinedRoom(result);
       return true;
     } catch (error) {

@@ -103,6 +103,7 @@
 
 .jelly-tile-face,
 .shop-preview-jelly .shop-preview-board .shop-preview-filled {
+  background: var(--theme-tile-color);
   border: 1px solid color-mix(in srgb, var(--theme-tile-color) 54%, white);
   border-radius: 15% 14% 16% 14% / 14% 16% 14% 15%;
   /* 가장자리의 진한 젤, 투명한 속, 아래쪽으로 굴절된 빛을 겹친다. */
@@ -179,6 +180,33 @@
   pointer-events: none;
 }
 
+/* Avoid rasterizing the whole CSS palette just before the WebPs arrive. */
+html[data-jelly-textures="loading"] :is(.jelly-tile-face, .shop-preview-jelly .shop-preview-filled) {
+  background: var(--theme-tile-color);
+  box-shadow: inset 0 -2px 0 #73518c24;
+}
+
+/* 128px WebP includes a 16px transparent margin on each side of the 96px face. */
+html[data-jelly-textures="ready"] :is(.jelly-tile-face, .shop-preview-jelly .shop-preview-filled) {
+  background: none;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+}
+html[data-jelly-textures="ready"] :is(.jelly-tile-face, .shop-preview-jelly .shop-preview-filled)::before {
+  content: "";
+  position: absolute;
+  inset: -16.666667%;
+  border: 0;
+  border-radius: 0;
+  transform: none;
+  background: var(--jelly-texture) center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+html[data-jelly-textures="ready"] :is(.jelly-tile-face, .shop-preview-jelly .shop-preview-filled)::after {
+  content: none;
+}
+
 .mini-grid[data-game-theme="theme_jelly"] .mini-cell[data-filled="true"] {
   position: relative;
   background: transparent;
@@ -204,16 +232,11 @@
 .board[data-game-theme="theme_jelly"] .board-cell.clearing > .jelly-tile-face {
   visibility: hidden;
 }
-.jelly-tile-reveal {
-  animation: jelly-tile-reveal step-end both;
-}
-@keyframes jelly-tile-reveal {
-  0% {
-    opacity: 0;
-  }
-  100% {
-    opacity: 1;
-  }
+/* End the translucent preview immediately when the tile lands. */
+.board[data-game-theme="theme_jelly"] .board-cell[data-jelly-placed]:not(.preview) {
+  opacity: 1;
+  transition: none;
+  z-index: 2;
 }
 
 .board-jelly-effects {
@@ -236,68 +259,32 @@
   min-width: 0;
   pointer-events: none;
 }
-.jelly-landing {
-  display: grid;
-  gap: var(--board-gap, 3px);
+/* Keep the same visible tile throughout the fall, squash and rebound. */
+.jelly-tile-land {
   transform-origin: center bottom;
-  animation: jelly-landing var(--jelly-landing-time) linear both;
-  z-index: 1;
+  animation: jelly-land linear;
 }
-.jelly-landing > .jelly-tile-face {
-  position: relative;
-  inset: auto;
-  transform-origin: center bottom;
-  animation: jelly-landing-squish var(--jelly-landing-time) linear both;
-}
-@keyframes jelly-landing {
-  0% {
-    transform: translateY(-26px) scale(1.12);
-    opacity: 1;
-  }
-  60% {
-    transform: translateY(0) scale(1);
-    opacity: 1;
-  }
-  80% {
-    transform: translateY(-2px) scale(1);
-    opacity: 1;
-  }
-  99.9% {
-    transform: translateY(0) scale(1);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(0) scale(1);
-    opacity: 0;
-  }
-}
-/* 블록 모양과 칸 간격을 유지하며 타일 하나하나가 바닥에 눌리고 복원된다. */
-@keyframes jelly-landing-squish {
-  0%,
-  45% {
-    transform: scale(1);
-  }
-  60% {
-    transform: scale(1.09, 0.84);
-  }
-  77% {
-    transform: scale(0.96, 1.07);
-  }
-  90% {
-    transform: scale(1.025, 0.975);
-  }
-  100% {
-    transform: scale(1);
-  }
+@keyframes jelly-land {
+  0% { transform: translateY(-26px) scale(1.12); }
+  45% { transform: translateY(-6.5px) scale(1.03); }
+  60% { transform: translateY(0) scale(1.09, 0.84); }
+  77% { transform: translateY(-2px) scale(0.96, 1.07); }
+  90% { transform: translateY(-1px) scale(1.025, 0.975); }
+  100% { transform: translateY(0) scale(1); }
 }
 .jelly-clear-intact {
   transform-origin: center;
   animation-name: jelly-clear-hold, jelly-cut-squish;
+  animation-duration: var(--jelly-break-time), var(--jelly-cut-duration);
+  animation-delay: 0ms, var(--jelly-slash-time);
   animation-timing-function: step-end, ease-out;
   animation-fill-mode: both;
 }
-.jelly-clear-new {
-  animation-name: jelly-clear-new, jelly-cut-squish;
+.jelly-clear.jelly-clear-new {
+  transform-origin: center bottom;
+  animation:
+    jelly-land var(--jelly-landing-time) linear,
+    jelly-cut-nudge var(--jelly-cut-duration) ease-out var(--jelly-slash-time) forwards;
 }
 /* 가로·세로·교차 참격 모두 실제 충격 방향을 축으로 삼아 늘였다가 되돌린다. */
 @keyframes jelly-cut-squish {
@@ -329,18 +316,6 @@
 }
 @keyframes jelly-clear-hold {
   0% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes jelly-clear-new {
-  0% {
-    opacity: 0;
-  }
-  .01%,
-  99.99% {
     opacity: 1;
   }
   100% {
@@ -498,7 +473,7 @@
   .board-jelly-effects {
     display: none;
   }
-  .jelly-tile-reveal {
+  .jelly-tile-land {
     animation: none;
   }
   .board[data-game-theme="theme_jelly"]

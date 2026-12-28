@@ -10,8 +10,8 @@ export interface FillTemplate extends PieceTemplate {
 // The fill block can be any polyomino shape. When placed, every empty cell orthogonally
 // adjacent (up/down/left/right) to the block is filled in too — handy for completing lines.
 // The id encodes the shape so the tray solver caches it correctly.
-export function createFillTemplate(): FillTemplate {
-  const base = PIECES[Math.floor(Math.random() * PIECES.length)];
+export function createFillTemplate(random = Math.random): FillTemplate {
+  const base = PIECES[Math.floor(random() * PIECES.length)];
   return {
     id: `fill-${base.id}`,
     cells: base.cells.map(([row, col]) => [row, col]),

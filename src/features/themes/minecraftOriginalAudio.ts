@@ -1,5 +1,6 @@
-import bankUrl from "../../asset/sound/minecraft/originals.bin?url";
+import bankUrl from "../../asset/sound/minecraft/balanced.bin?url";
 import { MINECRAFT_AUDIO_BANK } from "../../asset/sound/minecraft/bank";
+import { balancedSampleRanges } from "../../asset/sound/minecraft/balancedBank";
 import { reportAudioError } from "../audio/reportAudioError";
 import type {
   MinecraftSoundFamily,
@@ -57,11 +58,10 @@ export const preloadMinecraftOriginalAudio: MinecraftAudioLoader = (
     const response = await fetch(bankUrl);
     if (!response.ok) throw new Error("Minecraft audio unavailable");
     const bytes = await response.arrayBuffer();
-    const last =
-      MINECRAFT_AUDIO_BANK.files[MINECRAFT_AUDIO_BANK.files.length - 1];
+    const last = balancedSampleRanges[balancedSampleRanges.length - 1];
     if (
       bytes.byteLength !== last.offset + last.bytes ||
-      new TextDecoder().decode(bytes.slice(0, 12)) !== "POLYOMCA1\0\0\0"
+      new TextDecoder().decode(bytes.slice(0, 12)) !== "POLYOMCA2\0\0\0"
     ) {
       throw new Error("Invalid Minecraft audio bank");
     }
@@ -69,11 +69,11 @@ export const preloadMinecraftOriginalAudio: MinecraftAudioLoader = (
     let cursor = 0;
     await Promise.all(
       Array.from({ length: 4 }, async () => {
-        while (cursor < MINECRAFT_AUDIO_BANK.files.length) {
+        while (cursor < balancedSampleRanges.length) {
           if (context.state === "closed")
             throw new Error("Audio context closed");
           const index = cursor++,
-            entry = MINECRAFT_AUDIO_BANK.files[index];
+            entry = balancedSampleRanges[index];
           const buffer = await context.decodeAudioData(
             bytes.slice(entry.offset, entry.offset + entry.bytes),
           );

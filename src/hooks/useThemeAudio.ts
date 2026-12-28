@@ -6,7 +6,7 @@ import {
 } from "../features/themes";
 import { preloadMinecraftOriginalAudio } from "../features/themes";
 import { preloadThemeFiles } from "../features/themes";
-import { getAudioBus, getAudioContext } from "../features/audio";
+import { getAudioBus, whenAudioContextReady } from "../features/audio";
 import { createPlay, useGameAudio, type GameAudio } from "./useGameAudio";
 
 /** UI, game-over, clear voice and combo cues are shared; only field cues are replaced. */
@@ -43,36 +43,38 @@ export function useThemeAudio(themeId: GameThemeId, active = true): GameAudio {
   const player = useRef<ThemeAudioPlayer | null>(null);
   useEffect(() => {
     if (active) return;
-    const ctx = getAudioContext();
-    if (!ctx) return;
     // Warm every themed cue (not just placement) so the first clear is not dropped while loading.
-    for (const cue of Object.values(theme.sounds)) {
-      if (cue?.kind === "minecraft")
-        void preloadMinecraftOriginalAudio(ctx).catch(() => undefined);
-      if (cue?.kind === "file" || cue?.kind === "files")
-        void preloadThemeFiles(ctx, cue);
-    }
+    return whenAudioContextReady((ctx) => {
+      for (const cue of Object.values(theme.sounds)) {
+        if (cue?.kind === "minecraft")
+          void preloadMinecraftOriginalAudio(ctx).catch(() => undefined);
+        if (cue?.kind === "file" || cue?.kind === "files")
+          void preloadThemeFiles(ctx, cue);
+      }
+    });
   }, [active, theme]);
   useEffect(() => {
     if (!active || theme.soundMode !== "custom") return;
-    const ctx = getAudioContext();
-    if (!ctx) return;
-    try {
-      const audio = createThemeAudioPlayer(
-        ctx,
-        theme.sounds,
-        undefined,
-        undefined,
-        getAudioBus("sfx") ?? undefined,
-      );
-      player.current = audio;
-      return () => {
-        audio.dispose();
-        if (player.current === audio) player.current = null;
-      };
-    } catch {
-      // Unsupported/unavailable audio must never prevent placing blocks.
-    }
+    let audio: ThemeAudioPlayer | null = null;
+    const cancel = whenAudioContextReady((ctx) => {
+      try {
+        audio = createThemeAudioPlayer(
+          ctx,
+          theme.sounds,
+          undefined,
+          undefined,
+          getAudioBus("sfx") ?? undefined,
+        );
+        player.current = audio;
+      } catch {
+        // Unsupported/unavailable audio must never prevent placing blocks.
+      }
+    });
+    return () => {
+      cancel();
+      audio?.dispose();
+      if (audio && player.current === audio) player.current = null;
+    };
   }, [active, theme]);
 
   return routeThemeAudio(

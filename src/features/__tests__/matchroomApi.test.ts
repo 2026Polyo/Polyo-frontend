@@ -47,6 +47,15 @@ describe("create room API", () => {
     expect(result).toEqual(room);
   });
 
+  it("accepts a success envelope that omits the null error field", async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        Response.json({ success: true, data: room }, { status: 201 }),
+      );
+    expect(await createRoomApi({ fetcher })(input, signal())).toEqual(room);
+  });
+
   it("preserves nonnumeric string user IDs supplied by authentication", async () => {
     const data = {
       ...room,
@@ -165,7 +174,6 @@ describe("create room API", () => {
     { data: room, error: null },
     { success: false, data: room, error: null },
     { success: "true", data: room, error: null },
-    { success: true, data: room },
     { success: true, data: room, error: { code: "INTERNAL_SERVER_ERROR" } },
     { success: true, data: null, error: null },
   ])("rejects an invalid common response envelope", async (body) => {

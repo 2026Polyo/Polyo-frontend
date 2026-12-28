@@ -51,7 +51,6 @@ export interface JellyEffectBatch {
   placed: JellyEffectCell[];
   cleared: JellyEffectCell[];
   slashes: JellySlash[];
-  bounds: { row: number; col: number; rows: number; cols: number } | null;
 }
 
 /** 화면 전용 난수는 시작할 때만 생성하고, 프레임별 움직임은 CSS에 맡긴다. */
@@ -176,8 +175,6 @@ export function createJellyEffectBatch(
   const placed = uniqueFeedbackCells(feedback.placed);
   const cleared = uniqueFeedbackCells(feedback.cleared);
   const slashes = slashesForUniqueCells(cleared);
-  const minRow = Math.min(...placed.map((cell) => cell.row));
-  const minCol = Math.min(...placed.map((cell) => cell.col));
   return {
     id: feedback.id,
     placed: placed.map((cell) => ({
@@ -190,13 +187,5 @@ export function createJellyEffectBatch(
       impact: getJellyImpact(cell, slashes),
     })),
     slashes,
-    bounds: placed.length
-      ? {
-          row: minRow,
-          col: minCol,
-          rows: Math.max(...placed.map((cell) => cell.row)) - minRow + 1,
-          cols: Math.max(...placed.map((cell) => cell.col)) - minCol + 1,
-        }
-      : null,
   };
 }

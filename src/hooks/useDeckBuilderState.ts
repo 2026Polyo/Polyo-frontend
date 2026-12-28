@@ -12,19 +12,25 @@ import {
   MAX_LOADOUT,
   baseLoadoutsEqual,
   normalizeBaseLoadout,
+  normalizeSpecialLoadout,
   saveBaseLoadout,
   saveLoadout,
   saveStash,
   saveUnlockedBlocks,
 } from "../features/specialStash";
 import type { PieceTemplate } from "../types";
+import { AUTH_TOKEN_KEY } from "../api/auth";
+import { specialFromId, syncBlockUnlocks } from "../features/blockUnlockSync";
 
-export function useDeckBuilderState() {
-  const [specialStash, setSpecialStash] = useState<PieceTemplate[]>(loadStash);
-  const [loadoutIds, setLoadoutIds] = useState<string[]>(loadLoadout);
-  const [baseLoadout, setBaseLoadout] = useState<string[]>(loadBaseLoadout);
+export function useDeckBuilderState(userId?: string) {
+  const [unlockSyncFailed, setUnlockSyncFailed] = useState(false);
+  const [specialStash, setSpecialStash] = useState<PieceTemplate[]>(() => loadStash(userId));
+  const [loadoutIds, setLoadoutIds] = useState<string[]>(() =>
+    normalizeSpecialLoadout(loadLoadout(userId), loadStash(userId)),
+  );
+  const [baseLoadout, setBaseLoadout] = useState<string[]>(() => loadBaseLoadout(userId));
   const [unlockedBlocks, setUnlockedBlocks] =
-    useState<string[]>(loadUnlockedBlocks);
+    useState<string[]>(() => loadUnlockedBlocks(userId));
 
   const availableBaseIds = useMemo(
     () => [...DEFAULT_DECK, ...unlockedBlocks],
@@ -32,30 +38,75 @@ export function useDeckBuilderState() {
   );
 
   useEffect(() => {
-    saveStash(specialStash);
-  }, [specialStash]);
+    saveStash(specialStash, userId);
+  }, [specialStash, userId]);
   useEffect(() => {
-    saveLoadout(loadoutIds);
-  }, [loadoutIds]);
+    saveLoadout(loadoutIds, userId);
+  }, [loadoutIds, userId]);
   useEffect(() => {
-    saveBaseLoadout(baseLoadout);
-  }, [baseLoadout]);
+    saveBaseLoadout(baseLoadout, userId);
+  }, [baseLoadout, userId]);
   useEffect(() => {
-    saveUnlockedBlocks(unlockedBlocks);
-  }, [unlockedBlocks]);
+    saveUnlockedBlocks(unlockedBlocks, userId);
+  }, [unlockedBlocks, userId]);
+  useEffect(() => {
+    if (!userId) return;
+    const token = localStorage.getItem(AUTH_TOKEN_KEY);
+    if (!token) return;
+    let active = true;
+    let running = false;
+    const sync = async () => {
+      if (!active || running || localStorage.getItem(AUTH_TOKEN_KEY) !== token) return;
+      running = true;
+      try {
+        const result = await syncBlockUnlocks({ base: unlockedBlocks, special: specialStash.map((piece) => piece.id) }, token);
+        if (!active || localStorage.getItem(AUTH_TOKEN_KEY) !== token) return;
+        setUnlockSyncFailed(false);
+        setUnlockedBlocks((current) => {
+          const merged = [...new Set([...current, ...result.base])];
+          return baseLoadoutsEqual(current, merged) ? current : merged;
+        });
+        setSpecialStash((current) => {
+          let merged = current;
+          for (const id of result.special) {
+            const piece = specialFromId(id);
+            if (piece) merged = addToStash(merged, piece);
+          }
+          return merged;
+        });
+      } catch {
+        // Account-scoped local unlocks remain available and are retried later.
+        if (active) setUnlockSyncFailed(true);
+      } finally {
+        running = false;
+      }
+    };
+    void sync();
+    const timer = window.setInterval(sync, 30000);
+    window.addEventListener("online", sync);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener("online", sync); };
+  }, [userId, specialStash, unlockedBlocks]);
   useEffect(() => {
     setBaseLoadout((current) => {
       const normalized = normalizeBaseLoadout(current, availableBaseIds);
       return baseLoadoutsEqual(current, normalized) ? current : normalized;
     });
   }, [availableBaseIds]);
+  useEffect(() => {
+    setLoadoutIds((current) => {
+      const normalized = normalizeSpecialLoadout(current, specialStash);
+      return baseLoadoutsEqual(current, normalized) ? current : normalized;
+    });
+  }, [specialStash]);
 
   function addSpecialToDeck(id: string) {
-    setLoadoutIds((current) =>
-      current.includes(id) || current.length >= MAX_LOADOUT
-        ? current
-        : [...current, id],
-    );
+    setLoadoutIds((current) => {
+      const valid = normalizeSpecialLoadout(current, specialStash);
+      if (!specialStash.some((piece) => piece.id === id) || valid.includes(id) || valid.length >= MAX_LOADOUT) {
+        return baseLoadoutsEqual(current, valid) ? current : valid;
+      }
+      return [...valid, id];
+    });
   }
 
   function removeSpecialFromDeck(id: string) {
@@ -72,12 +123,7 @@ export function useDeckBuilderState() {
   }
 
   function removeBaseBlock(id: string) {
-    const available = new Set(availableBaseIds);
-    setBaseLoadout((current) => {
-      const count = current.filter((entry) => available.has(entry)).length;
-      if (count <= 1) return current;
-      return current.filter((entry) => entry !== id);
-    });
+    setBaseLoadout((current) => current.filter((entry) => entry !== id));
   }
 
   function addSpecialToStash(piece: PieceTemplate) {
@@ -107,6 +153,7 @@ export function useDeckBuilderState() {
     removeSpecialFromDeck,
     specialStash,
     unlockedBlocks,
+    unlockSyncFailed,
     unlockBaseBlock,
   };
 }

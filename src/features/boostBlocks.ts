@@ -13,8 +13,8 @@ export interface BoostTemplate extends PieceTemplate {
 // The boost block can be any polyomino shape. While its cells sit on the board, every
 // placement scores more; the effect fades when its cells are cleared. The id encodes the
 // shape so the tray solver caches it correctly.
-export function createBoostTemplate(): BoostTemplate {
-  const base = PIECES[Math.floor(Math.random() * PIECES.length)];
+export function createBoostTemplate(random = Math.random): BoostTemplate {
+  const base = PIECES[Math.floor(random() * PIECES.length)];
   return {
     id: `boost-${base.id}`,
     cells: base.cells.map(([row, col]) => [row, col]),

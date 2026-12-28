@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Layers, Undo2 } from "lucide-react";
 import { GAME_OVER_PANEL_DELAY_MS } from "../constants/config";
+import { getComboCorrectionBias } from "../features/augments";
 import { BONUS_DURATION_MS } from "../features/bonusTime";
 import {
   AugmentChoiceModal,
@@ -29,7 +30,6 @@ import type {
   PieceInstance,
   PieceTemplate,
   PlacementPosition,
-  PointerPoint,
   AnchorOffset,
   Tray,
   UndoSnapshot,
@@ -38,8 +38,11 @@ import type { CSSProperties, Dispatch, RefObject, SetStateAction } from "react";
 import type { UsePieceSelectionResult } from "../hooks/usePieceSelection";
 import type { HardGameRequest } from "../hooks/useHardGameRequest";
 import type { GameRewardSession } from "../features/gameReward";
+import type { RerollSelection } from "../features/normalReplay";
 import GameRewardStatus from "../components/GameRewardStatus";
+import ErrorMessage from "../components/ErrorMessage";
 import { ThemeScope } from "../components/theme";
+import "../styles/theme/InGamePanels.css";
 import type { BoardFeedback, GameThemeId } from "../features/themes";
 import type { SpecialPieceGroups } from "../types";
 
@@ -65,7 +68,8 @@ interface PlayScreenProps {
     clearingCells: Set<string>;
     cursorAnchorOffset: AnchorOffset | null;
     cursorPiece: PieceInstance | null;
-    cursorPoint: PointerPoint | null;
+    cursorVisible: boolean;
+    cursorRef: UsePieceSelectionResult["cursorRef"];
     handleCellClick: (row: number, col: number) => void;
     hoverCell: PlacementPosition | null;
     invalidPreview: boolean;
@@ -98,7 +102,8 @@ interface PlayScreenProps {
     rerollLevel: number;
     rerollModalSlot: number | null;
     specialChoices: PieceTemplate[] | null;
-    applyReroll: (tray: Tray) => void;
+    rngState: number;
+    applyReroll: (tray: Tray, rngState: number, selection: RerollSelection) => void;
     cancelReroll: () => void;
   };
   settings: {
@@ -109,6 +114,7 @@ interface PlayScreenProps {
     onToggle: () => void;
   };
   tray: {
+    selectionBlocked: boolean;
     clearSelection: () => void;
     handlePieceSelect: UsePieceSelectionResult["handlePieceSelect"];
     handlePieceActivate: UsePieceSelectionResult["handlePieceActivate"];
@@ -161,11 +167,12 @@ function PlayScreenContent({
   const bonusActive = gameMode === "normal" && bonusTime.remainingMs > 0;
   const requestError = hardRequest?.error && (
     <div>
-      <p role="alert">{hardRequest.error}</p>
+      <ErrorMessage className="play-request-error" error={hardRequest.error} />
       {hardRequest.retry && (
         <button
           type="button"
           className="secondary-action"
+          disabled={hardRequest.pending}
           onClick={hardRequest.retry}
         >
           다시 시도
@@ -177,7 +184,7 @@ function PlayScreenContent({
   return (
     <main
       data-game-theme={themeId}
-      className={`app-shell play-shell solo-play-shell ${gameMode === "hard" ? "is-hard" : ""} ${bonusActive ? "bonus-playing" : ""} ${board.cursorPoint ? "has-cursor-piece" : ""}`}
+      className={`app-shell play-shell solo-play-shell ${gameMode === "hard" ? "is-hard" : ""} ${bonusActive ? "bonus-playing" : ""} ${board.cursorVisible ? "has-cursor-piece" : ""}`}
     >
       <GameSettingsMenu
         open={settings.open}
@@ -267,9 +274,7 @@ function PlayScreenContent({
             </div>
             <PieceTray
               disabled={
-                modals.augmentChoiceOpen ||
-                Boolean(modals.specialChoices) ||
-                Boolean(modals.rewardPiece) ||
+                tray.selectionBlocked ||
                 settings.open ||
                 modals.deckModalOpen ||
                 modals.rerollModalSlot !== null ||
@@ -282,6 +287,7 @@ function PlayScreenContent({
               onPieceSelect={tray.handlePieceSelect}
               onPieceActivate={tray.handlePieceActivate}
               selectedId={tray.selectedPiece?.uid ?? null}
+              placingId={hardRequest?.placingId}
               tray={tray.pieces}
             />
           </div>
@@ -303,13 +309,13 @@ function PlayScreenContent({
             <span>덱</span>
           </button>
         </div>
-        {board.cursorPiece && board.cursorPoint && board.cursorAnchorOffset && (
+        {board.cursorPiece && board.cursorVisible && board.cursorAnchorOffset && (
           <div
             className={`cursor-piece ${board.invalidPreview ? "invalid" : ""}`}
+            ref={board.cursorRef}
             style={{
-              left: board.cursorPoint.x,
-              top: board.cursorPoint.y,
-              transform: `translate(-${board.cursorAnchorOffset.x}px, -${board.cursorAnchorOffset.y}px)`,
+              marginLeft: -board.cursorAnchorOffset.x,
+              marginTop: -board.cursorAnchorOffset.y,
             }}
           >
             <PieceShape
@@ -323,6 +329,7 @@ function PlayScreenContent({
       </section>
       {!bonusActive && modals.augmentChoiceOpen && (
         <AugmentChoiceModal
+          rngState={modals.rngState}
           augmentState={augmentState}
           onChoose={modals.handleAugmentChoose}
           score={score}
@@ -348,7 +355,9 @@ function PlayScreenContent({
       )}
       {modals.rerollModalSlot !== null && (
         <RerollModal
+          rngState={modals.rngState}
           board={board.board}
+          bias={getComboCorrectionBias(augmentState)}
           deckPieces={modals.rerollPieces}
           level={modals.rerollLevel}
           onApply={modals.applyReroll}

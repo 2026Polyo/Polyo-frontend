@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
 import { creditApi } from "../../api";
 import type { ThemePage } from "../../features/shop";
+import { reportError, type ReportedError } from "../../utils/reportedError";
 
 export type ShopCatalogState =
   | { status: "loading" }
-  | { status: "error" }
+  | { status: "error"; error: ReportedError; refreshing: boolean }
   | {
       status: "ready";
       data: ThemePage;
+      appliedSort: string;
       refreshing: boolean;
-      refreshError: boolean;
+      refreshError: ReportedError | null;
     };
 
 export function useShopCatalog() {
@@ -17,16 +19,14 @@ export function useShopCatalog() {
     status: "loading",
   });
   const [page, setPage] = useState(1);
-  const [sort, setSort] = useState("name,asc");
+  const sort = "name,asc";
   const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     let active = true;
-    // Retain the last successful page until a replacement is fully available.
+    // Keep the current page or error visible while fetching its replacement.
     setCatalog((current) =>
-      current.status === "ready"
-        ? { ...current, refreshing: true, refreshError: false }
-        : { status: "loading" },
+      current.status === "loading" ? current : { ...current, refreshing: true },
     );
 
     creditApi
@@ -36,29 +36,33 @@ export function useShopCatalog() {
           setCatalog({
             status: "ready",
             data,
+            appliedSort: sort,
             refreshing: false,
-            refreshError: false,
+            refreshError: null,
           });
       })
       .catch(() => {
         if (active)
           setCatalog((current) =>
             current.status === "ready"
-              ? { ...current, refreshing: false, refreshError: true }
-              : { status: "error" },
+              ? {
+                  ...current,
+                  refreshing: false,
+                  refreshError: reportError(current.refreshError, "목록을 새로 불러오지 못했어요."),
+                }
+              : {
+                  status: "error",
+                  refreshing: false,
+                  error: reportError(current.status === "error" ? current.error : null, "상품을 불러오지 못했어요."),
+                },
           );
       });
 
-    // 이전 조회 결과가 최신 정렬·페이지 결과를 덮어쓰지 않도록 한다.
+    // 이전 조회 결과가 최신 페이지를 덮어쓰지 않도록 한다.
     return () => {
       active = false;
     };
-  }, [page, sort, retryCount]);
-
-  function changeSort(nextSort: string) {
-    setSort(nextSort);
-    setPage(1);
-  }
+  }, [page, retryCount]);
 
   function changePage(nextPage: number) {
     // A failed request can leave the displayed page different from the requested page.
@@ -69,9 +73,7 @@ export function useShopCatalog() {
   return {
     catalog,
     page,
-    sort,
     setPage: changePage,
-    changeSort,
     retry: () => setRetryCount((count) => count + 1),
   };
 }

@@ -3,10 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ENTRY_CODE_PATTERN, normalizeEntryCode } from "../../features/multi";
 import RoomTextField from "../RoomTextField";
+import ErrorMessage from "../ErrorMessage";
+import type { ReportedError } from "../../utils/reportedError";
 
 interface JoinRoomDialogProps {
   busy: boolean;
-  error: string | null;
+  error: ReportedError | null;
   onClose: () => void;
   onSubmit: (entryCode: string) => Promise<boolean>;
 }
@@ -88,11 +90,7 @@ function JoinRoomDialog({
           value={code}
           required
         />
-        {error && (
-          <div className="room-notice room-notice-error" role="alert">
-            <p>{error}</p>
-          </div>
-        )}
+        {error && <ErrorMessage error={error} />}
         <div className="room-actions">
           <button
             className="secondary-action room-cancel"

@@ -1,24 +1,26 @@
+import { SantaSleigh } from "../components/SantaSleigh";
+import { ChristmasGift } from "../components/ChristmasEvent";
+import { BackButton } from "../components/MenuControls";
 import { useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { ArrowLeft, ChevronLeft, ChevronRight, Coins } from "lucide-react";
+import { ChevronLeft, ChevronRight, Coins } from "lucide-react";
 import MenuBlock from "../components/MenuBlock";
+import ErrorMessage from "../components/ErrorMessage";
 import {
-  ShopSortMenu,
   ShopThemeCard,
   ShopThemeDialog,
 } from "../components/shop";
-import type { ShopTheme } from "../features/shop";
+import { displayThemes, type ShopTheme } from "../features/shop";
 import type { GameThemeId } from "../features/themes";
 import {
   useShopCatalog,
   type ShopAccountState,
   type ShopCatalogState,
 } from "../hooks/shop";
-import { ShopCatalogNotice } from "../styles/shop/ShopCatalogNotice.styles";
 
 interface ShopCatalogProps {
   state: ShopCatalogState;
   wallet: ShopAccountState;
+  unlocked: string | null;
   onRetry: () => void;
   onOpenDetails: (theme: ShopTheme, trigger: HTMLButtonElement) => void;
 }
@@ -26,6 +28,7 @@ interface ShopCatalogProps {
 function ShopCatalog({
   state,
   wallet,
+  unlocked,
   onRetry,
   onOpenDetails,
 }: ShopCatalogProps) {
@@ -38,56 +41,26 @@ function ShopCatalog({
   }
   if (state.status === "error") {
     return (
-      <div className="shop-status" role="alert">
-        <p>상품을 불러오지 못했어요.</p>
-        <button type="button" onClick={onRetry}>
+      <div className="shop-error-actions">
+        <ErrorMessage error={state.error} />
+        <button disabled={state.refreshing} type="button" onClick={onRetry}>
           다시 시도
         </button>
       </div>
     );
   }
-  if (state.data.items.length === 0) {
+  const themes = displayThemes(state.data, state.appliedSort, wallet.account?.ownedThemeIds.includes("theme_christmas"));
+  if (!themes.length) {
     return <p className="shop-status">아직 등록된 상품이 없어요.</p>;
   }
-  const renderCard = (theme: ShopTheme) => (
+  return (
     <ShopThemeCard
-      key={theme.themeId}
-      theme={theme}
+      key={`${state.data.page}:${themes.length}:${Boolean(wallet.account)}`}
+      unlocked={unlocked}
+      themes={themes}
       wallet={wallet}
       onOpenDetails={onOpenDetails}
     />
-  );
-  if (!wallet.account) {
-    return <div className="shop-grid">{state.data.items.map(renderCard)}</div>;
-  }
-
-  const ownedIds = new Set([
-    ...wallet.account.ownedThemeIds,
-    wallet.account.equippedThemeId,
-  ]);
-  const owned = state.data.items.filter(({ themeId }) => ownedIds.has(themeId));
-  const unowned = state.data.items.filter(
-    ({ themeId }) => !ownedIds.has(themeId),
-  );
-  const groups = [
-    { id: "owned", title: "보유 테마", themes: owned },
-    { id: "unowned", title: "미보유 테마", themes: unowned },
-  ];
-
-  // Keep cards under the same parent when a purchase moves them between groups.
-  return (
-    <div className="shop-grid">
-      {groups.flatMap(({ id, title, themes }) =>
-        themes.length
-          ? [
-              <h3 className="shop-group-heading" key={`heading-${id}`}>
-                {title}
-              </h3>,
-              ...themes.map(renderCard),
-            ]
-          : [],
-      )}
-    </div>
   );
 }
 
@@ -102,16 +75,16 @@ export default function ShopScreen({
   onGoHome: () => void;
   onDevPreview?: (themeId: GameThemeId) => void;
 }) {
-  const { catalog, page, sort, setPage, changeSort, retry } = useShopCatalog();
+  const { catalog, page, setPage, retry } = useShopCatalog();
   const [selectedTheme, setSelectedTheme] = useState<ShopTheme | null>(null);
+  const [unlocked, setUnlocked] = useState<string | null>(null);
   const detailsTrigger = useRef<HTMLButtonElement | null>(null);
   const totalPages = catalog.status === "ready" ? catalog.data.totalPages : 0;
   const visiblePage = catalog.status === "ready" ? catalog.data.page : page;
-  const pending =
-    catalog.status === "loading" ||
-    (catalog.status === "ready" && catalog.refreshing);
+  const pending = catalog.status === "loading" || catalog.refreshing;
 
   function openDetails(theme: ShopTheme, trigger: HTMLButtonElement) {
+    setUnlocked(null);
     detailsTrigger.current = trigger;
     setSelectedTheme(theme);
   }
@@ -123,11 +96,11 @@ export default function ShopScreen({
 
   return (
     <main className="shop-shell menu-scene" data-game-theme={themeId}>
+      {themeId === "theme_christmas" && <SantaSleigh />}
+      <ChristmasGift wallet={wallet} onOpened={() => setUnlocked("theme_christmas")} />
       <div className="shop-stage">
         <header className="shop-header">
-          <button type="button" className="shop-back" onClick={onGoHome}>
-            <ArrowLeft size={18} /> 게임으로
-          </button>
+          <BackButton onClick={onGoHome} />
           <div className="shop-wallet">
             <Coins size={20} />
             <span>
@@ -141,7 +114,7 @@ export default function ShopScreen({
         </header>
         <div className="shop-heading">
           <MenuBlock color="yellow" />
-          <h1 id="shop-title">상점</h1>
+          <h1 className="menu-title" id="shop-title">상점</h1>
           <MenuBlock color="purple" />
         </div>
         <section
@@ -149,19 +122,27 @@ export default function ShopScreen({
           aria-labelledby="shop-products-title"
         >
           {wallet.error && !selectedTheme && (
-            <div className="shop-status" role="alert">
-              <p>{wallet.error}</p>
-              <button type="button" onClick={() => void wallet.refresh()}>
+            <div className="shop-error-actions">
+              <ErrorMessage error={wallet.error} />
+              <button disabled={wallet.pending} type="button" onClick={() => void wallet.refresh()}>
                 다시 조회
               </button>
             </div>
           )}
           <div className="shop-toolbar">
             <h2 id="shop-products-title">블록 테마</h2>
-            <ShopSortMenu value={sort} onChange={changeSort} />
           </div>
+          {catalog.status === "ready" && catalog.refreshError && (
+            <div className="shop-error-actions">
+              <ErrorMessage error={catalog.refreshError} />
+              <button disabled={pending} type="button" onClick={retry}>
+                다시 시도
+              </button>
+            </div>
+          )}
           <div aria-live="polite" aria-busy={pending}>
             <ShopCatalog
+              unlocked={unlocked}
               state={catalog}
               wallet={wallet}
               onRetry={retry}
@@ -196,20 +177,10 @@ export default function ShopScreen({
       <ShopThemeDialog
         theme={selectedTheme}
         wallet={wallet}
+        onPurchased={setUnlocked}
         onClose={closeDetails}
         onDevPreview={onDevPreview}
       />
-      {catalog.status === "ready" &&
-        catalog.refreshError &&
-        createPortal(
-          <ShopCatalogNotice role="alert">
-            <span>목록을 새로 불러오지 못했어요.</span>
-            <button type="button" onClick={retry}>
-              다시 시도
-            </button>
-          </ShopCatalogNotice>,
-          document.body,
-        )}
     </main>
   );
 }

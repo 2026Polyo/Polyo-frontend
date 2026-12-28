@@ -62,11 +62,14 @@ describe("game reward settlement session", () => {
       settle,
     );
     await session.claim();
-    expect(session.getSnapshot()).toMatchObject({
+    const previousError = session.getSnapshot();
+    expect(previousError).toMatchObject({
       status: "error",
       retryable: true,
     });
-    await session.claim();
+    const retry = session.claim();
+    expect(session.getSnapshot()).toEqual({ status: "pending", previousError });
+    await retry;
     expect(settle.mock.calls).toEqual([["game_1"], ["game_1"]]);
     expect(session.getSnapshot()).toEqual({ status: "success", reward });
   });

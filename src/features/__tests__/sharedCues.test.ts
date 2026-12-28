@@ -6,10 +6,10 @@ import type { SoundCue } from "../audio/types";
 const buffer = (id: number) => ({ id }) as unknown as AudioBuffer;
 
 describe("shared sound registry", () => {
-  it("keeps the original loudness and puts only spoken praise on the voice bus", () => {
+  it("plays mastered assets at unity and routes only spoken praise to the voice bus", () => {
     for (const [event, cue] of Object.entries(SHARED_CUES)) {
-      expect(cue.volume).toBe(1);
       expect(cue.bus ?? "sfx").toBe(event.startsWith("clear") ? "voice" : "sfx");
+      expect(cue.volume).toBe(1);
     }
   });
 
@@ -46,7 +46,7 @@ describe("picking a note from loaded slots", () => {
     const pitched: SoundCue = { kind: "file", src: "meow", volume: 1, playbackRates: [0.8, 1, 1.25] };
     const only = buffer(1);
     expect(pickCueNote(pitched, [only], { random: () => 0.99 })).toEqual({ buffer: only, rate: 1.25 });
-    expect(pickCueNote({ kind: "file", src: "pop", volume: 1 }, [only])).toEqual({ buffer: only, rate: 1 });
+    expect(pickCueNote({ kind: "file", src: "sample", volume: 1 }, [only])).toEqual({ buffer: only, rate: 1 });
     expect(pickCueNote(pitched, [null])).toBeNull();
   });
 });

@@ -186,6 +186,7 @@ export interface AnchorOffset {
 
 export interface SavedGame {
   gameMode?: unknown;
+  rngState?: unknown;
   bonusTime?: unknown;
   specialPieceGroups?: unknown;
   augmentState?: Partial<AugmentState> & { levels?: Partial<AugmentLevels> };
@@ -201,6 +202,7 @@ export interface SavedGame {
   specialsGranted?: unknown;
   tray?: unknown;
   undoSnapshot?: unknown;
+  replay?: unknown;
   // Legacy fields that may appear in old saves
   undoItems?: unknown;
   rerollItems?: unknown;

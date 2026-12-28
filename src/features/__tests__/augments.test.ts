@@ -10,9 +10,10 @@ import {
   getNextAugmentScore,
   getNextAugmentStateAfterPlacement,
   getRerollCount,
-  getRerollReplacementMode
+  getRerollReplacementMode,
+  isAugmentLimitReached
 } from "../augments";
-import { REROLL_MAX_LEVEL } from "../../mocks/augmentData";
+import { AUGMENT_MAX_TOTAL_LEVEL, REROLL_MAX_LEVEL } from "../../mocks/augmentData";
 import type { PieceInstance } from "../../types";
 
 function piece(cellCount: number): PieceInstance {
@@ -217,6 +218,24 @@ describe("getNextAugmentStateAfterPlacement", () => {
     const next = getNextAugmentStateAfterPlacement(state, { cleared: 0, trayCompleted: false });
     expect(next.combo).toBe(5);
   });
+
+  it("keeps combo and retain charges when a bonus tray ends without a clear", () => {
+    const state = { ...createInitialAugmentState(), combo: 5, comboRetainCharges: 1, trayClearedLine: false };
+    const next = getNextAugmentStateAfterPlacement(state, { cleared: 0, trayCompleted: true, bonusActive: true });
+    expect(next.combo).toBe(5);
+    expect(next.comboRetainCharges).toBe(1);
+    expect(next.trayClearedLine).toBe(false);
+  });
+
+  it("adds bonus clears to combo without changing the saved regular tray progress", () => {
+    const state = { ...createInitialAugmentState(), combo: 5, trayClearedLine: false };
+    const next = getNextAugmentStateAfterPlacement(state, { cleared: 2, trayCompleted: false, bonusActive: true });
+    expect(next.combo).toBe(7);
+    expect(next.trayClearedLine).toBe(false);
+    expect(getNextAugmentStateAfterPlacement(next, { cleared: 0, trayCompleted: true }).combo).toBe(0);
+    const clearedRegularTray = { ...state, trayClearedLine: true };
+    expect(getNextAugmentStateAfterPlacement(clearedRegularTray, { cleared: 0, trayCompleted: true, bonusActive: true }).trayClearedLine).toBe(true);
+  });
 });
 
 
@@ -227,5 +246,17 @@ describe("bonus reward deferral", () => {
     expect(shouldOfferAugmentChoice(state, dueScore, true)).toBe(false);
     expect(shouldOfferAugmentChoice(state, dueScore, false)).toBe(true);
     expect(shouldOfferAugmentChoice(state, state.nextChoiceScore - 1, false)).toBe(false);
+  });
+});
+
+describe("normal-mode growth cap", () => {
+  it("reaches the limit once total augment levels hit AUGMENT_MAX_TOTAL_LEVEL", () => {
+    let state = createInitialAugmentState();
+    for (let i = 0; i < AUGMENT_MAX_TOTAL_LEVEL - 1; i += 1) {
+      state = chooseAugment(state, "placement-score", 0);
+    }
+    expect(isAugmentLimitReached(state)).toBe(false);
+    state = chooseAugment(state, "clear-score", 0);
+    expect(isAugmentLimitReached(state)).toBe(true);
   });
 });

@@ -3,19 +3,21 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MINECRAFT_AUDIO_BANK } from "../../asset/sound/minecraft/bank";
+import { balancedSampleRanges } from "../../asset/sound/minecraft/balancedBank";
 import { getMinecraftOriginalEvent, preloadMinecraftOriginalAudio } from "../themes/minecraftOriginalAudio";
 import { MINECRAFT_SOUND_FAMILIES } from "../themes/minecraftSound";
 import { fakeAudioContext } from "./audioTestContext";
 
 const bankBytes = readFileSync(new URL("../../asset/sound/minecraft/originals.bin", import.meta.url));
+const balancedBytes = readFileSync(new URL("../../asset/sound/minecraft/balanced.bin", import.meta.url));
+const provenance = JSON.parse(readFileSync(new URL("../../asset/sound/minecraft/provenance.json", import.meta.url), "utf8"));
 const hash = (algorithm: string, bytes: Uint8Array) => createHash(algorithm).update(bytes).digest("hex");
-const asArrayBuffer = () => Uint8Array.from(bankBytes).buffer;
+const asArrayBuffer = () => Uint8Array.from(balancedBytes).buffer;
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("versioned original Minecraft audio", () => {
   it("retains the verified original Ogg bytes and valid event references", () => {
-    const provenance = JSON.parse(readFileSync(new URL("../../asset/sound/minecraft/provenance.json", import.meta.url), "utf8"));
     expect(hash("sha256", bankBytes)).toBe(provenance.bank.sha256);
     expect(bankBytes.length).toBe(provenance.bank.bytes);
     expect(bankBytes.subarray(0, 12).toString()).toBe("POLYOMCA1\0\0\0");
@@ -46,7 +48,22 @@ describe("versioned original Minecraft audio", () => {
     expect(getMinecraftOriginalEvent("mc-pickup")).toEqual({ event: "entity.item.pickup", rate: 2 });
   });
 
-  it("fetches once per context, bounds parallel decoding and reuses decoded originals", async () => {
+  it("retains one mastered Ogg sample at each original event index", () => {
+    expect(hash("sha256", balancedBytes)).toBe(provenance.balancedBank.sha256);
+    expect(balancedBytes.length).toBe(provenance.balancedBank.bytes);
+    expect(balancedBytes.subarray(0, 12).toString()).toBe("POLYOMCA2\0\0\0");
+    expect(balancedSampleRanges).toHaveLength(MINECRAFT_AUDIO_BANK.files.length);
+    expect(provenance.balancedBank.files).toHaveLength(balancedSampleRanges.length);
+    for (const [index, { offset, bytes }] of balancedSampleRanges.entries()) {
+      const sample = balancedBytes.subarray(offset, offset + bytes);
+      const recorded = provenance.balancedBank.files[index];
+      expect(bytes).toBe(recorded.bytes);
+      expect(sample.subarray(0, 4).toString()).toBe("OggS");
+      expect(hash("sha256", sample)).toBe(recorded.sha256);
+    }
+  });
+
+  it("fetches once per context, bounds parallel decoding and reuses decoded samples", async () => {
     const fetcher = vi.fn(async () => ({ ok: true, arrayBuffer: async () => asArrayBuffer() }));
     vi.stubGlobal("fetch", fetcher);
     let active = 0, peak = 0;

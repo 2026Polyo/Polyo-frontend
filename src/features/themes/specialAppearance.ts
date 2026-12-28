@@ -30,10 +30,10 @@ function furPattern(
         ? '<path d="M8 9c7-8 19-6 22 3s-5 19-14 17S0 18 8 9z"/><path fill="#786c69" d="M43 39c9-4 18 3 16 11s-16 11-21 3-2-10 5-14z"/>'
         : '<path d="M11 10q7-5 10 2t-10 5q-5-4 0-7zM45 39q8-5 9 3t-10 5q-4-5 1-8z"/>';
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><g ${kind === "stripe" ? `fill="none" stroke="${ink}" stroke-width="6"` : `fill="${ink}"`} opacity="${opacity}">${marks}</g></svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
-const CAT_COATS: Record<
+export const CAT_COATS: Record<
   SpecialType,
   { color: string; edge: string; pattern: string; dark?: boolean }
 > = {
@@ -84,7 +84,7 @@ export function getCatCoatStyle(
   return {
     "--cat-coat-color": coat.color,
     "--cat-coat-edge": coat.edge,
-    "--cat-coat-pattern": coat.pattern,
+    "--cat-coat-pattern": `url("${coat.pattern}")`,
     "--cat-ink": coat.dark ? "#fff2f5" : "#39323f",
     "--cat-shine": coat.dark ? "#655e6c" : "#ffffff",
     "--cat-stripes": coat.dark ? "#aaa0b5" : "#8c7c7e88",

@@ -26,6 +26,9 @@ import type { AugmentDetail, AugmentId, AugmentType } from "../types";
 export const AUGMENT_CHOICE_COUNT = 3;
 export const AUGMENT_BASE_SCORE = 50;
 export const AUGMENT_SCORE_RATE = 0.1;
+// Normal-mode growth cap: once the summed augment levels reach this, no more augment
+// choices (or special-block rewards tied to them) are offered for the rest of the run.
+export const AUGMENT_MAX_TOTAL_LEVEL = 30;
 
 type AugmentNumberKey =
   | "allClearScoreBonus"

@@ -8,6 +8,8 @@ import {
   type AuthUser,
 } from "../api";
 import { getNicknameLengthError } from "../utils/nickname";
+import { reportError, type ReportedError } from "../utils/reportedError";
+import ErrorMessage from "./ErrorMessage";
 
 interface AuthScreenProps {
   onAuthenticated: (user: AuthUser) => void;
@@ -18,25 +20,32 @@ function AuthScreen({ onAuthenticated }: AuthScreenProps) {
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
   const [nickname, setNickname] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<ReportedError | { success: true } | null>(null);
   const [loading, setLoading] = useState(false);
 
   function changeMode(nextSignup: boolean) {
+    if (nextSignup === isSignup) return;
     setIsSignup(nextSignup);
-    setMessage("");
+    setMessage(null);
+  }
+
+  function showError(text: string) {
+    setMessage((current) =>
+      reportError(current && "message" in current ? current : null, text),
+    );
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage("");
+    if (loading) return;
     if (!loginId.trim() || !password || (isSignup && !nickname.trim())) {
-      setMessage("필수 항목을 모두 입력해주세요.");
+      showError("필수 항목을 모두 입력해주세요.");
       return;
     }
     if (isSignup) {
       const nicknameError = getNicknameLengthError(nickname);
       if (nicknameError) {
-        setMessage(nicknameError);
+        showError(nicknameError);
         return;
       }
     }
@@ -46,7 +55,7 @@ function AuthScreen({ onAuthenticated }: AuthScreenProps) {
         await signup(loginId.trim(), password, nickname.trim());
         setIsSignup(false);
         setPassword("");
-        setMessage("가입이 완료되었습니다. 로그인해주세요.");
+        setMessage({ success: true });
       } else {
         const result = await login(loginId.trim(), password);
         localStorage.setItem(AUTH_TOKEN_KEY, result.accessToken);
@@ -54,9 +63,7 @@ function AuthScreen({ onAuthenticated }: AuthScreenProps) {
         onAuthenticated(result.user);
       }
     } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "요청을 처리하지 못했습니다.",
-      );
+      showError(error instanceof Error ? error.message : "요청을 처리하지 못했습니다.");
     } finally {
       setLoading(false);
     }
@@ -75,11 +82,11 @@ function AuthScreen({ onAuthenticated }: AuthScreenProps) {
           <p className="auth-kicker">
             <Sparkles size={16} /> BLOCK BY BLOCK
           </p>
-          <h1>Polyo</h1>
+          <h1 className="menu-title">Polyo</h1>
           <p className="auth-tagline">
-            당신만의 블록 플레이를
+            {isSignup ? "나만의 블록 플레이를" : "당신만의 블록 플레이를"}{" "}
             <br />
-            다시 이어가세요.
+            {isSignup ? "시작해 보세요." : "다시 이어가세요."}
           </p>
         </div>
         <div className="auth-card">
@@ -100,38 +107,46 @@ function AuthScreen({ onAuthenticated }: AuthScreenProps) {
             </button>
           </div>
           <form className="auth-form" onSubmit={submit}>
-            {isSignup && (
+            <div>
+              <div
+                className={`auth-nickname${isSignup ? " is-expanded" : ""}`}
+                inert={!isSignup}
+              >
+                <div className="auth-nickname-content">
+                  <label>
+                    <span>닉네임</span>
+                    <div className="auth-input">
+                      <UserRound size={18} />
+                      <input
+                        autoComplete="nickname"
+                        disabled={!isSignup}
+                        onChange={(e) => setNickname(e.target.value)}
+                        placeholder="플레이어 이름"
+                        value={nickname}
+                      />
+                    </div>
+                  </label>
+                </div>
+              </div>
               <label>
-                <span>닉네임</span>
+                <span>아이디</span>
                 <div className="auth-input">
                   <UserRound size={18} />
                   <input
-                    autoComplete="nickname"
-                    onChange={(e) => setNickname(e.target.value)}
-                    placeholder="플레이어 이름"
-                    value={nickname}
+                    autoComplete={isSignup ? "username" : "off"}
+                    onChange={(e) => setLoginId(e.target.value)}
+                    placeholder="아이디를 입력하세요"
+                    value={loginId}
                   />
                 </div>
               </label>
-            )}
-            <label>
-              <span>아이디</span>
-              <div className="auth-input">
-                <UserRound size={18} />
-                <input
-                  autoComplete="username"
-                  onChange={(e) => setLoginId(e.target.value)}
-                  placeholder="아이디를 입력하세요"
-                  value={loginId}
-                />
-              </div>
-            </label>
+            </div>
             <label>
               <span>비밀번호</span>
               <div className="auth-input">
                 <LockKeyhole size={18} />
                 <input
-                  autoComplete={isSignup ? "new-password" : "current-password"}
+                  autoComplete={isSignup ? "new-password" : "off"}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="비밀번호를 입력하세요"
                   type="password"
@@ -140,18 +155,13 @@ function AuthScreen({ onAuthenticated }: AuthScreenProps) {
               </div>
             </label>
             {message && (
-              <p
-                className={
-                  message.includes("완료")
-                    ? "auth-message success"
-                    : "auth-message"
-                }
-                role="alert"
-              >
-                {message}
-              </p>
+              "success" in message ? (
+                <p className="auth-success" role="status">가입이 완료되었습니다. 로그인해주세요.</p>
+              ) : (
+                <ErrorMessage error={message} />
+              )
             )}
-            <button className="auth-submit" disabled={loading} type="submit">
+            <button className="auth-submit menu-button menu-primary" disabled={loading} type="submit">
               {loading
                 ? "잠시만요..."
                 : isSignup

@@ -46,6 +46,48 @@ export function getAudioBus(name: AudioBusName): AudioNode | null {
   return buses?.[name] ?? ctx.destination;
 }
 
+type ContextListener = (ctx: AudioContext) => void;
+const waitingForContext = new Set<ContextListener>();
+const FIRST_INPUT_EVENTS = ["pointerdown", "keydown", "touchstart"] as const;
+let listeningForFirstInput = false;
+
+function handleFirstInput() {
+  for (const type of FIRST_INPUT_EVENTS)
+    window.removeEventListener(type, handleFirstInput, true);
+  listeningForFirstInput = false;
+  const ctx = getAudioContext();
+  const listeners = [...waitingForContext];
+  waitingForContext.clear();
+  if (ctx) for (const listener of listeners) listener(ctx);
+}
+
+/**
+ * Runs `listener` with the shared context, creating it on the first user input.
+ * Constructing an AudioContext can block the main thread for hundreds of ms, and
+ * nothing can play before a gesture anyway, so it is kept off the first paint.
+ * Returns a function that cancels a listener that has not run yet.
+ */
+export function whenAudioContextReady(listener: ContextListener): () => void {
+  if (context && context.state !== "closed") {
+    listener(context);
+    return () => undefined;
+  }
+  if (typeof window === "undefined" || typeof AudioContext === "undefined")
+    return () => undefined;
+  waitingForContext.add(listener);
+  if (!listeningForFirstInput) {
+    listeningForFirstInput = true;
+    for (const type of FIRST_INPUT_EVENTS)
+      window.addEventListener(type, handleFirstInput, {
+        capture: true,
+        passive: true,
+      });
+  }
+  return () => {
+    waitingForContext.delete(listener);
+  };
+}
+
 /** Browsers start the context suspended; call this from a user gesture. */
 export function resumeAudioContext(): void {
   if (context?.state === "suspended") context.resume().catch(() => undefined);

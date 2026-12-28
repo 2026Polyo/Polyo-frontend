@@ -1,9 +1,12 @@
+import { CloseButton } from "./MenuControls";
 import { useEffect, useMemo, useState } from "react";
-import { Pencil, Save, X } from "lucide-react";
+import { Pencil, Save } from "lucide-react";
 import { PIECE_COLORS, PIECES, getPieceTemplate } from "../mocks/gameData";
 import { profileApi, type AuthUser, type Profile } from "../api";
 import { PieceShape } from "./piece";
 import { createPieceInstance } from "../utils/pieceUtils";
+import ErrorMessage from "./ErrorMessage";
+import { useReportedError } from "../hooks/useReportedError";
 import {
   MAX_NICKNAME_LENGTH,
   MIN_NICKNAME_LENGTH,
@@ -55,7 +58,7 @@ function ProfileModal({
   const [blockId, setBlockId] = useState(DEFAULT.avatarBlockId);
   const [blockColor, setBlockColor] = useState(DEFAULT.avatarBlockColor);
   const [background, setBackground] = useState(DEFAULT.avatarBackgroundColor);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useReportedError();
   const [saving, setSaving] = useState(false);
   const currentBase = useMemo(
     () => (baseLoadout.length ? baseLoadout : profile.equippedBaseBlocks),
@@ -97,10 +100,9 @@ function ProfileModal({
             : "프로필을 불러오지 못했습니다.",
         ),
       );
-  }, [profileUserId]);
+  }, [profileUserId, setError]);
   async function save() {
     setSaving(true);
-    setError(null);
     try {
       const next = await profileApi.update({
         nickname: nickname.trim(),
@@ -111,6 +113,7 @@ function ProfileModal({
         equippedSpecialBlocks: currentSpecial,
       });
       setProfile(next);
+      setError(null);
       setEditing(false);
       onUserChange?.({ ...user, nickname: next.nickname });
     } catch (failure) {
@@ -135,17 +138,10 @@ function ProfileModal({
         className="profile-panel"
         onClick={(event) => event.stopPropagation()}
       >
-        <button
-          className="profile-close"
-          aria-label="닫기"
-          onClick={onClose}
-          type="button"
-        >
-          <X />
-        </button>
+        <CloseButton className="profile-close" onClick={onClose} />
         <div className="profile-panel-heading">
-          <span>MY PAGE</span>
-          <h2 id="profile-title">내 프로필</h2>
+          <span>{readOnly ? "PLAYER" : "MY PAGE"}</span>
+          <h2 id="profile-title">{readOnly ? "플레이어 프로필" : "내 프로필"}</h2>
         </div>
         <div className="profile-hero">
           <div className="profile-avatar" style={{ background }}>
@@ -161,7 +157,7 @@ function ProfileModal({
           </div>
           {!readOnly && (
             <button
-              className="profile-edit-button"
+              className="profile-edit-button menu-button"
               onClick={() => setEditing((value) => !value)}
               type="button"
             >
@@ -237,7 +233,7 @@ function ProfileModal({
               </label>
             </div>
             <button
-              className="profile-save"
+              className="profile-save menu-button menu-primary"
               disabled={saving || nickname.trim().length < 2}
               onClick={() => void save()}
               type="button"
@@ -247,11 +243,7 @@ function ProfileModal({
             </button>
           </div>
         )}
-        {error && (
-          <p className="profile-error" role="alert">
-            {error}
-          </p>
-        )}
+        {error && <ErrorMessage className="profile-error" error={error} />}
         <div className="profile-stats">
           <div>
             <strong>{profile.normalBestScore.toLocaleString()}</strong>

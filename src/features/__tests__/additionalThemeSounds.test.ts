@@ -88,7 +88,7 @@ describe("material-aware Minecraft sound", () => {
       expect(MINECRAFT_AUDIO_BANK.files[index!].id).toMatch(new RegExp(`^${path}[12]$`));
       expect(source.playbackRate.value).toBeCloseTo(["cyan", "golden", "fill"].includes(color) ? 1.2 : 0.8);
     }
-    expect(gains[3].gain.value).toBeCloseTo(0.46 * 0.85);
+    expect(gains[3].gain.value).toBeCloseTo(MINECRAFT_THEME.sounds.placement!.volume * 0.85);
     player.dispose();
   });
 
@@ -192,7 +192,10 @@ describe("restrained jelly and varied cat vocals", () => {
     player.play("clear", 4);
     expect(sources.slice(0, 10).every(s => s.buffer!.duration <= 0.24)).toBe(true);
     expect(sources[10].buffer!.duration).toBe(JELLY_CLEAR_SOUND_END_MS / 1000);
-    expect(gains.every(g => g.gain.value <= 0.52)).toBe(true);
+    for (const [index, source] of sources.entries()) {
+      const peak = source.buffer!.getChannelData(0).reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
+      expect(gains[index].gain.value * peak).toBeLessThan(0.5);
+    }
     expect(sources.filter(s => !s.stop.mock.calls.length)).toHaveLength(3);
     player.dispose();
   });

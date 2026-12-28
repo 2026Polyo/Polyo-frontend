@@ -1,11 +1,14 @@
+import { createStream } from "../features/normalEngine";
+import type { NormalActionInput, RerollSelection } from "../features/normalReplay";
 import { useEffect, useRef, useState } from "react";
-import { getAugmentLevel, getSavedAugmentState } from "../features/augments";
+import {
+  getAugmentLevel,
+  getComboCorrectionBias,
+  getSavedAugmentState,
+} from "../features/augments";
 import {
   createEmptyItemSlots,
-  getItemComboStep,
-  getRandomItemType,
   GRAVITY_FRAME_MS,
-  ITEM_GAIN_SCORE,
   ITEM_USE_SCORE,
   type SavedItemState,
 } from "../features/items";
@@ -30,7 +33,8 @@ import type {
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 
 interface UseItemSystemArgs {
-  enabled: boolean;
+  rngState: number;
+  setRngState: (state: number) => void;
   bonusTime: BonusTimeState;
   restoreBonusTime: (state: BonusTimeState, tray: Tray) => Tray;
   specialPieceGroups: SpecialPieceGroups;
@@ -57,10 +61,13 @@ interface UseItemSystemArgs {
   setScore: Dispatch<SetStateAction<number>>;
   setTray: Dispatch<SetStateAction<Tray>>;
   tray: Tray;
+  /** 아이템 사용을 서버 검증 기록에 남긴다. 상태를 바꾸기 전에 부른다. */
+  onAction?: (action: NormalActionInput) => void;
 }
 
 export function useItemSystem({
-  enabled,
+  rngState,
+  setRngState,
   bonusTime,
   restoreBonusTime,
   specialPieceGroups,
@@ -87,6 +94,7 @@ export function useItemSystem({
   setScore,
   setTray,
   tray,
+  onAction,
 }: UseItemSystemArgs) {
   const [itemSlots, setItemSlots] = useState<ItemSlots>(
     () => initialGame?.itemSlots ?? createEmptyItemSlots(),
@@ -97,7 +105,6 @@ export function useItemSystem({
   const [rerollModalSlot, setRerollModalSlot] = useState<number | null>(null);
   const [gravityAnimating, setGravityAnimating] = useState(false);
   const gravityTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const comboMilestoneRef = useRef(augmentState.combo);
 
   useEffect(
     () => () => {
@@ -106,42 +113,6 @@ export function useItemSystem({
     },
     [],
   );
-
-  useEffect(() => {
-    if (!enabled) return;
-    const combo = augmentState.combo;
-    const prevCombo = comboMilestoneRef.current;
-    comboMilestoneRef.current = combo;
-    if (combo <= prevCombo) return;
-
-    const step = getItemComboStep(augmentState);
-    const itemsEarned = Math.floor(combo / step) - Math.floor(prevCombo / step);
-    if (itemsEarned <= 0) return;
-
-    let placed = 0;
-    setItemSlots((current) => {
-      const nextSlots = [...current] as ItemSlots;
-      let itemsToAward = itemsEarned;
-
-      for (
-        let index = 0;
-        index < nextSlots.length && itemsToAward > 0;
-        index += 1
-      ) {
-        if (!nextSlots[index]) {
-          nextSlots[index] = getRandomItemType();
-          itemsToAward -= 1;
-          placed += 1;
-        }
-      }
-
-      return nextSlots;
-    });
-
-    const gainLevel = getAugmentLevel(augmentState, "item-gain-score");
-    if (gainLevel > 0 && placed > 0)
-      setScore((current) => current + placed * gainLevel * ITEM_GAIN_SCORE);
-  }, [augmentState, enabled, setScore]);
 
   function clearItemSlot(slotIndex: number) {
     setItemSlots(
@@ -157,7 +128,6 @@ export function useItemSystem({
       clearInterval(gravityTimerRef.current);
     gravityTimerRef.current = null;
     setGravityAnimating(false);
-    comboMilestoneRef.current = 0;
     setItemSlots(createEmptyItemSlots());
     setUndoSnapshot(null);
     setRerollModalSlot(null);
@@ -168,7 +138,6 @@ export function useItemSystem({
   ) {
     setItemSlots(saved.itemSlots);
     setUndoSnapshot(saved.undoSnapshot);
-    comboMilestoneRef.current = saved.augmentState.combo;
   }
 
   function saveUndoSnapshot() {
@@ -197,6 +166,7 @@ export function useItemSystem({
 
   function handleUndo(slotIndex: number) {
     if (isClearing || !undoSnapshot || itemSlots[slotIndex] !== "undo") return;
+    onAction?.({ type: "undo", item: slotIndex });
 
     if (clearTimerRef.current !== null) clearTimeout(clearTimerRef.current);
     setAugmentState(getSavedAugmentState(undoSnapshot as unknown as SavedGame));
@@ -241,7 +211,18 @@ export function useItemSystem({
 
     const rerollLevel = getAugmentLevel(augmentState, "reroll-power");
     if (rerollLevel <= 0) {
-      setTray(rerollOnePiece(board, tray, deckPieces));
+      onAction?.({ type: "reroll", item: slotIndex, slots: [], picks: [] });
+      const rng = createStream(rngState);
+      setTray(
+        rerollOnePiece(
+          board,
+          tray,
+          deckPieces,
+          rng.random,
+          getComboCorrectionBias(augmentState),
+        ),
+      );
+      setRngState(rng.state());
       clearItemSlot(slotIndex);
       clearSelection();
       onItemUsed();
@@ -252,7 +233,14 @@ export function useItemSystem({
     setRerollModalSlot(slotIndex);
   }
 
-  function applyReroll(nextTrayPieces: Tray) {
+  function applyReroll(
+    nextTrayPieces: Tray,
+    nextState: number,
+    selection: RerollSelection,
+  ) {
+    if (rerollModalSlot !== null)
+      onAction?.({ type: "reroll", item: rerollModalSlot, ...selection });
+    setRngState(nextState);
     setTray(nextTrayPieces);
     if (rerollModalSlot !== null) {
       clearItemSlot(rerollModalSlot);
@@ -271,6 +259,7 @@ export function useItemSystem({
 
     const { frames, frameMoves, finalBoard, moved } = simulateGravity(board);
     if (!frames.length) return;
+    onAction?.({ type: "gravity", item: slotIndex });
 
     clearSelection();
     clearItemSlot(slotIndex);
@@ -329,6 +318,7 @@ export function useItemSystem({
   }
 
   return {
+    setItemSlots,
     applyReroll,
     autoUndo,
     canUndo,

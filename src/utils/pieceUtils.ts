@@ -2,8 +2,8 @@ import { PIECES, PIECE_COLORS } from "../mocks/gameData";
 import { SPECIAL_LABELS } from "../mocks/specials";
 import type { PieceInstance, PieceTemplate } from "../types";
 
-function randomPieceColor(): string {
-  return PIECE_COLORS[Math.floor(Math.random() * PIECE_COLORS.length)];
+function randomPieceColor(random: () => number): string {
+  return PIECE_COLORS[Math.floor(random() * PIECE_COLORS.length)];
 }
 
 function generateUid(): string {
@@ -18,23 +18,24 @@ function generateUid(): string {
   return `piece-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function createPieceInstance(piece: PieceTemplate): PieceInstance {
+export function createPieceInstance(piece: PieceTemplate, random?: () => number): PieceInstance {
   return {
     ...piece,
-    color: piece.color ?? randomPieceColor(),
+    color: piece.color ?? randomPieceColor(random ?? Math.random),
     cells: piece.cells.map(([row, col]) => [row, col]),
-    uid: generateUid(),
+    uid: random ? "p-" + Math.floor(random() * 0x100000000).toString(36) : generateUid(),
   };
 }
 
 export function randomPieceTemplate(
   deck: PieceTemplate[] = PIECES,
+  random = Math.random,
 ): PieceTemplate {
-  return deck[Math.floor(Math.random() * deck.length)];
+  return deck[Math.floor(random() * deck.length)];
 }
 
-export function randomPiece(deck: PieceTemplate[] = PIECES): PieceInstance {
-  return createPieceInstance(randomPieceTemplate(deck));
+export function randomPiece(deck: PieceTemplate[] = PIECES, random?: () => number): PieceInstance {
+  return createPieceInstance(randomPieceTemplate(deck, random), random);
 }
 
 export function pieceBounds(piece: PieceTemplate): {

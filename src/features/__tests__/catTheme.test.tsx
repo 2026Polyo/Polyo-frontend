@@ -42,11 +42,9 @@ function renderBoard(
     </ThemeScope>,
   );
 }
-function joinedAt(markup: string, key: string) {
-  return markup
-    .split(`data-cell-key="${key}"`)[1]
-    .split("</button>")[0]
-    .match(/data-joined="([^"]*)"/)?.[1];
+function outlines(markup: string) {
+  const surface = markup.split('class="cat-surfaces"')[1]?.split("</svg>")[0];
+  return [...(surface ?? "").matchAll(/<path d="([^"]+)"/g)].map((match) => match[1]);
 }
 describe("cat connected surfaces", () => {
   it("marks each preview cell once and skips cells already clearing", () => {
@@ -77,7 +75,30 @@ describe("cat connected surfaces", () => {
     const diagonal = makeBoard();
     diagonal[1][1] = "cyan";
     diagonal[2][2] = "pink";
-    expect(joinedAt(renderBoard(diagonal), "1-1")).toBe("");
+    expect(outlines(renderBoard(diagonal))).toHaveLength(2);
+  });
+  it("uses one continuous contour for each rotation of an L and rounds the inside turn", () => {
+    for (const missing of [0, 1, 2, 3]) {
+      const board = makeBoard();
+      for (let i = 0; i < 4; i++) {
+        if (i !== missing) board[Math.floor(i / 2)][i % 2] = "cyan";
+      }
+      const paths = outlines(renderBoard(board));
+      expect(paths).toHaveLength(1);
+      expect(paths[0].match(/M/g)).toHaveLength(1);
+      expect(paths[0].match(/A/g)).toHaveLength(6);
+      expect(paths[0].match(/ 0 0 0 /g)).toHaveLength(1);
+      expect(paths[0]).toMatch(/Z$/);
+    }
+  });
+  it("preserves the hole in a connected ring", () => {
+    const board = makeBoard();
+    for (let r = 0; r < 3; r++)
+      for (let c = 0; c < 3; c++)
+        if (r !== 1 || c !== 1) board[r][c] = "cyan";
+    const paths = outlines(renderBoard(board));
+    expect(paths).toHaveLength(1);
+    expect(paths[0].match(/Z/g)).toHaveLength(2);
   });
   it("reopens only the exposed edges when a neighbouring cell clears and preserves saved colour data", () => {
     const board = makeBoard();
@@ -85,13 +106,12 @@ describe("cat connected surfaces", () => {
     board[2][3] = "rose";
     board[3][2] = "lime";
     const before = structuredClone(board);
-    expect(joinedAt(renderBoard(board), "2-2")).toBe("right bottom");
-    expect(joinedAt(renderBoard(board, new Set(["2-3"])), "2-2")).toBe(
-      "bottom",
-    );
+    const original = outlines(renderBoard(board));
+    const clearing = outlines(renderBoard(board, new Set(["2-3"])));
+    expect(clearing).not.toEqual(original);
+    expect(board).toEqual(before);
     board[2][3] = null;
-    expect(joinedAt(renderBoard(board), "2-2")).toBe("bottom");
-    expect(board[2][2]).toBe(before[2][2]);
+    expect(outlines(renderBoard(board))).toEqual(clearing);
   });
   it("joins square tray cells without merging diagonal disconnected pieces", () => {
     const markup = renderToStaticMarkup(
@@ -99,15 +119,15 @@ describe("cat connected surfaces", () => {
         <PieceShape piece={piece} />
       </ThemeScope>,
     );
-    expect(markup).toContain('data-joined="right bottom"');
-    expect(markup).toContain('data-joined="top left"');
-    expect(markup.match(/class="cat-tile-face"/g)).toHaveLength(4);
+    const paths = outlines(markup);
+    expect(paths).toHaveLength(1);
+    expect(paths[0].match(/A/g)).toHaveLength(4);
     const classic = renderToStaticMarkup(
       <ThemeScope themeId="theme_classic">
         <PieceShape piece={piece} />
       </ThemeScope>,
     );
-    expect(classic).not.toContain("cat-tile-face");
+    expect(classic).not.toContain("cat-surfaces");
     expect(new Set(Object.values(getGameTheme("theme_cat").palette))).toEqual(
       new Set(["#ffffff"]),
     );

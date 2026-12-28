@@ -34,6 +34,7 @@ export interface ResolvePlacementInput {
   comboMultiplier?: number;
   /** Preview mode: skip the random spread augments so the result is deterministic. */
   preview?: boolean;
+  random?: () => number;
 }
 
 export interface PlacementOutcome {
@@ -73,6 +74,7 @@ export function resolvePlacement({
   piece,
   row,
   preview = false,
+  random = Math.random,
   scoreMultiplier = 1,
   comboMultiplier = 1,
 }: ResolvePlacementInput): PlacementOutcome {
@@ -113,7 +115,7 @@ export function resolvePlacement({
       };
     }
   } else {
-    const spreadCount = preview ? 0 : rollSpreadFill(augmentState);
+    const spreadCount = preview ? 0 : rollSpreadFill(augmentState, random);
     if (spreadCount > 0) {
       const spreadCells = getSpreadFillCells(
         result.placedBoard,
@@ -121,6 +123,7 @@ export function resolvePlacement({
         row,
         col,
         spreadCount,
+        random,
       );
       if (spreadCells.length) {
         extraCells = spreadCells.length;
@@ -138,7 +141,7 @@ export function resolvePlacement({
   }
 
   result = {
-    ...applySpreadClear(result, preview ? 0 : rollSpreadClear(augmentState)),
+    ...applySpreadClear(result, preview ? 0 : rollSpreadClear(augmentState, random), random),
     placedBoard: result.placedBoard,
     overlappedCells: result.overlappedCells,
   };

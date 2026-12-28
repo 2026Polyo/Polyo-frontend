@@ -2,6 +2,7 @@ import { AUTH_TOKEN_KEY, notifyAuthExpired } from "./auth";
 import type { ThemePage } from "../features/shop";
 
 export interface ShopAccount {
+  christmasGiftReady?: boolean;
   coin: number;
   ownedThemeIds: string[];
   equippedThemeId: string;

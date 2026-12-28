@@ -58,6 +58,34 @@ describe("app-wide audio context", () => {
   });
 });
 
+describe("deferred context creation", () => {
+  it("waits for the first user input, then serves later callers at once", async () => {
+    const target = new EventTarget();
+    vi.stubGlobal("window", target);
+    const construct = vi.fn(function (this: object) {
+      Object.assign(this, { state: "running", createGain: () => { throw Error("No gain"); } });
+    });
+    vi.stubGlobal("AudioContext", construct);
+    const { whenAudioContextReady } = await freshEngine();
+    const ready = vi.fn();
+    const cancelled = vi.fn();
+    whenAudioContextReady(ready);
+    whenAudioContextReady(cancelled)();
+    expect(construct).not.toHaveBeenCalled();
+
+    target.dispatchEvent(new Event("pointerdown"));
+    expect(construct).toHaveBeenCalledOnce();
+    expect(ready).toHaveBeenCalledOnce();
+    expect(cancelled).not.toHaveBeenCalled();
+
+    const late = vi.fn();
+    whenAudioContextReady(late);
+    expect(late).toHaveBeenCalledWith(ready.mock.calls[0][0]);
+    target.dispatchEvent(new Event("keydown"));
+    expect(construct).toHaveBeenCalledOnce();
+  });
+});
+
 describe("volume buses", () => {
   function stubContextWithGains() {
     const gains: { gain: { value: number }; connect: ReturnType<typeof vi.fn> }[] = [];
@@ -141,12 +169,12 @@ describe("shared audio buffer cache", () => {
     Object.assign(ctx, { decodeAudioData: decode });
     const fetcher = vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }));
     vi.stubGlobal("fetch", fetcher);
-    const [a, b] = await Promise.all([loadAudioBuffer(ctx, "pop.mp3"), loadAudioBuffer(ctx, "pop.mp3")]);
+    const [a, b] = await Promise.all([loadAudioBuffer(ctx, "sample.mp3"), loadAudioBuffer(ctx, "sample.mp3")]);
     expect(a).toBe(b);
-    expect(await loadAudioBuffer(ctx, "pop.mp3")).toBe(a);
+    expect(await loadAudioBuffer(ctx, "sample.mp3")).toBe(a);
     expect(fetcher).toHaveBeenCalledOnce();
     expect(decode).toHaveBeenCalledOnce();
-    await loadAudioBuffer(fakeAudioContext().ctx, "pop.mp3").catch(() => undefined);
+    await loadAudioBuffer(fakeAudioContext().ctx, "sample.mp3").catch(() => undefined);
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
