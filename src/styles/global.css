@@ -191,7 +191,7 @@ textarea:focus {
   transform: translateY(0) scale(0.995);
 }
 
-:where(.ranking-tab, .auth-tab, .start-menu-action, .deck-view-button) {
+:where(.ranking-tab, .auth-tab, .deck-view-button) {
   transition:
     transform 160ms ease,
     background-color 160ms ease,
