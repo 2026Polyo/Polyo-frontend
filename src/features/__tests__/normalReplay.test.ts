@@ -166,10 +166,10 @@ describe("normal replay", () => {
     });
     const log = playOut(41, 12);
     const { state } = replayNormalGame(log);
-    saveCurrentGame({
+    saveCurrentGame("alice", {
       ...state, gameMode: "normal", deck: state.deckIds, undoSnapshot: state.undoSnapshot, replay: log,
     });
-    const saved = loadSavedGame()!;
+    const saved = loadSavedGame("alice")!;
     expect(isNormalReplayLog(saved.replay)).toBe(true);
     expect(saved.replay).toEqual(log);
     expect(isNormalReplayLog({ ...log, version: 0 })).toBe(false);

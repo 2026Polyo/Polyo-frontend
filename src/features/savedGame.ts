@@ -113,9 +113,13 @@ export function isValidTray(tray: unknown): tray is Tray {
   );
 }
 
-export function loadSavedGame(): LoadedGame | null {
+function savedGameKey(userId: string) {
+  return `${SAVED_GAME_KEY}:user:${userId}`;
+}
+
+export function loadSavedGame(userId: string): LoadedGame | null {
   try {
-    const raw = localStorage.getItem(SAVED_GAME_KEY);
+    const raw = localStorage.getItem(savedGameKey(userId));
     const savedGame = raw ? (JSON.parse(raw) as SavedGame) : null;
     if (
       !savedGame ||
@@ -161,15 +165,15 @@ export function loadSavedGame(): LoadedGame | null {
   }
 }
 
-export function clearSavedGame(): void {
+export function clearSavedGame(userId: string): void {
   try {
-    localStorage.removeItem(SAVED_GAME_KEY);
+    localStorage.removeItem(savedGameKey(userId));
   } catch {
     // Continue ending the session when storage is unavailable.
   }
 }
 
-export function saveCurrentGame({
+export function saveCurrentGame(userId: string, {
   gameMode,
   rngState,
   bonusTime,
@@ -192,7 +196,7 @@ export function saveCurrentGame({
   if (gameMode !== "normal") return;
   try {
     localStorage.setItem(
-      SAVED_GAME_KEY,
+      savedGameKey(userId),
       JSON.stringify({
         gameMode,
         rngState,

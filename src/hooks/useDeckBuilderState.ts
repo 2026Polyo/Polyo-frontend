@@ -1,36 +1,23 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_DECK } from "../mocks/gameData";
-import { shuffle } from "../utils/shuffle";
 import {
-  addToStash,
-  addUnlockedBlock,
-  loadBaseLoadout,
-  loadLoadout,
-  loadStash,
-  loadUnlockedBlocks,
-  MAX_BASE_DECK,
-  MAX_LOADOUT,
-  baseLoadoutsEqual,
-  normalizeBaseLoadout,
-  normalizeSpecialLoadout,
-  saveBaseLoadout,
-  saveLoadout,
-  saveStash,
-  saveUnlockedBlocks,
+  addToStash, addUnlockedBlock, baseLoadoutsEqual, loadStash, loadUnlockedBlocks,
+  saveStash, saveUnlockedBlocks,
 } from "../features/specialStash";
 import type { PieceTemplate } from "../types";
 import { AUTH_TOKEN_KEY } from "../api/auth";
+import { loadDeck, saveDeck, type Deck } from "../api/deck";
 import { specialFromId, syncBlockUnlocks } from "../features/blockUnlockSync";
 
-export function useDeckBuilderState(userId?: string) {
+export function useDeckBuilderState(userId: string) {
+  const [token] = useState(() => localStorage.getItem(AUTH_TOKEN_KEY) ?? "");
   const [unlockSyncFailed, setUnlockSyncFailed] = useState(false);
   const [specialStash, setSpecialStash] = useState<PieceTemplate[]>(() => loadStash(userId));
-  const [loadoutIds, setLoadoutIds] = useState<string[]>(() =>
-    normalizeSpecialLoadout(loadLoadout(userId), loadStash(userId)),
-  );
-  const [baseLoadout, setBaseLoadout] = useState<string[]>(() => loadBaseLoadout(userId));
-  const [unlockedBlocks, setUnlockedBlocks] =
-    useState<string[]>(() => loadUnlockedBlocks(userId));
+  const [unlockedBlocks, setUnlockedBlocks] = useState<string[]>(() => loadUnlockedBlocks(userId));
+  const [equipped, setEquipped] = useState<Deck | null>(null);
+  const [deckLoadFailed, setDeckLoadFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const saving = useRef(false);
 
   const availableBaseIds = useMemo(
     () => [...DEFAULT_DECK, ...unlockedBlocks],
@@ -41,42 +28,52 @@ export function useDeckBuilderState(userId?: string) {
     saveStash(specialStash, userId);
   }, [specialStash, userId]);
   useEffect(() => {
-    saveLoadout(loadoutIds, userId);
-  }, [loadoutIds, userId]);
-  useEffect(() => {
-    saveBaseLoadout(baseLoadout, userId);
-  }, [baseLoadout, userId]);
-  useEffect(() => {
     saveUnlockedBlocks(unlockedBlocks, userId);
   }, [unlockedBlocks, userId]);
+
+  const deckLoaded = useRef(false);
   useEffect(() => {
-    if (!userId) return;
-    const token = localStorage.getItem(AUTH_TOKEN_KEY);
-    if (!token) return;
     let active = true;
     let running = false;
+    const current = () => active && !!token && localStorage.getItem(AUTH_TOKEN_KEY) === token;
     const sync = async () => {
-      if (!active || running || localStorage.getItem(AUTH_TOKEN_KEY) !== token) return;
+      if (running || !current()) return;
       running = true;
       try {
-        const result = await syncBlockUnlocks({ base: unlockedBlocks, special: specialStash.map((piece) => piece.id) }, token);
-        if (!active || localStorage.getItem(AUTH_TOKEN_KEY) !== token) return;
+        const owned = await syncBlockUnlocks({
+          base: unlockedBlocks, special: specialStash.map((piece) => piece.id),
+        }, token);
+        if (!current()) return;
         setUnlockSyncFailed(false);
+        // Hydrate once. Later unlock syncs must not replace a deck saved in this session.
+        if (!deckLoaded.current) {
+          try {
+            const deck = await loadDeck(userId, token, owned);
+            if (!current()) return;
+            deckLoaded.current = true;
+            setEquipped(deck);
+            setDeckLoadFailed(false);
+          } catch {
+            if (!current()) return;
+            setDeckLoadFailed(true);
+          }
+        }
         setUnlockedBlocks((current) => {
-          const merged = [...new Set([...current, ...result.base])];
+          const merged = [...new Set([...current, ...owned.base])];
           return baseLoadoutsEqual(current, merged) ? current : merged;
         });
         setSpecialStash((current) => {
           let merged = current;
-          for (const id of result.special) {
+          for (const id of owned.special) {
             const piece = specialFromId(id);
             if (piece) merged = addToStash(merged, piece);
           }
           return merged;
         });
       } catch {
-        // Account-scoped local unlocks remain available and are retried later.
-        if (active) setUnlockSyncFailed(true);
+        if (!current()) return;
+        setUnlockSyncFailed(true);
+        if (!deckLoaded.current) setDeckLoadFailed(true);
       } finally {
         running = false;
       }
@@ -85,75 +82,30 @@ export function useDeckBuilderState(userId?: string) {
     const timer = window.setInterval(sync, 30000);
     window.addEventListener("online", sync);
     return () => { active = false; window.clearInterval(timer); window.removeEventListener("online", sync); };
-  }, [userId, specialStash, unlockedBlocks]);
-  useEffect(() => {
-    setBaseLoadout((current) => {
-      const normalized = normalizeBaseLoadout(current, availableBaseIds);
-      return baseLoadoutsEqual(current, normalized) ? current : normalized;
-    });
-  }, [availableBaseIds]);
-  useEffect(() => {
-    setLoadoutIds((current) => {
-      const normalized = normalizeSpecialLoadout(current, specialStash);
-      return baseLoadoutsEqual(current, normalized) ? current : normalized;
-    });
-  }, [specialStash]);
+  }, [userId, token, specialStash, unlockedBlocks, retry]);
 
-  function addSpecialToDeck(id: string) {
-    setLoadoutIds((current) => {
-      const valid = normalizeSpecialLoadout(current, specialStash);
-      if (!specialStash.some((piece) => piece.id === id) || valid.includes(id) || valid.length >= MAX_LOADOUT) {
-        return baseLoadoutsEqual(current, valid) ? current : valid;
-      }
-      return [...valid, id];
-    });
-  }
-
-  function removeSpecialFromDeck(id: string) {
-    setLoadoutIds((current) => current.filter((entry) => entry !== id));
-  }
-
-  function addBaseBlock(id: string) {
-    const available = new Set(availableBaseIds);
-    setBaseLoadout((current) => {
-      if (current.includes(id)) return current;
-      const count = current.filter((entry) => available.has(entry)).length;
-      return count >= MAX_BASE_DECK ? current : [...current, id];
-    });
-  }
-
-  function removeBaseBlock(id: string) {
-    setBaseLoadout((current) => current.filter((entry) => entry !== id));
-  }
-
-  function addSpecialToStash(piece: PieceTemplate) {
-    setSpecialStash((current) => addToStash(current, piece));
-  }
-
-  function unlockBaseBlock(id: string) {
-    setUnlockedBlocks((current) => addUnlockedBlock(current, id));
-  }
-
-  function randomizeDeck() {
-    setBaseLoadout(shuffle(availableBaseIds).slice(0, MAX_BASE_DECK));
-    setLoadoutIds(
-      shuffle(specialStash.map((piece) => piece.id)).slice(0, MAX_LOADOUT),
-    );
+  async function commitDeck(next: Deck) {
+    if (saving.current || !equipped) throw new Error("덱을 저장할 수 없습니다.");
+    saving.current = true;
+    try {
+      setEquipped(await saveDeck(token, next));
+    } finally {
+      saving.current = false;
+    }
   }
 
   return {
-    addBaseBlock,
-    addSpecialToDeck,
-    addSpecialToStash,
+    addSpecialToStash: (piece: PieceTemplate) => setSpecialStash(current => addToStash(current, piece)),
     availableBaseIds,
-    baseLoadout,
-    loadoutIds,
-    randomizeDeck,
-    removeBaseBlock,
-    removeSpecialFromDeck,
+    baseLoadout: equipped?.deck ?? [],
+    loadoutIds: equipped?.specials ?? [],
+    commitDeck,
+    deckReady: equipped !== null,
+    deckLoadFailed,
+    retryDeck: () => { setDeckLoadFailed(false); setRetry(count => count + 1); },
     specialStash,
     unlockedBlocks,
     unlockSyncFailed,
-    unlockBaseBlock,
+    unlockBaseBlock: (id: string) => setUnlockedBlocks(current => addUnlockedBlock(current, id)),
   };
 }

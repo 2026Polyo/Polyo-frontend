@@ -156,7 +156,7 @@ describe("special piece visual identity", () => {
       goldenCells: [],
       specialPieceGroups: groups,
     };
-    saveCurrentGame({
+    saveCurrentGame("alice", {
       gameMode: "normal",
       bonusTime: createBonusTimeState(),
       board,
@@ -174,8 +174,8 @@ describe("special piece visual identity", () => {
       specialsGranted: 0,
       undoSnapshot,
     });
-    expect(loadSavedGame()?.specialPieceGroups).toEqual(groups);
-    expect(loadSavedGame()?.undoSnapshot?.specialPieceGroups).toEqual(groups);
+    expect(loadSavedGame("alice")?.specialPieceGroups).toEqual(groups);
+    expect(loadSavedGame("alice")?.undoSnapshot?.specialPieceGroups).toEqual(groups);
     expect(
       getSavedItemState({ undoSnapshot }, { isValidBoard, isValidTray })
         .undoSnapshot?.specialPieceGroups,
@@ -183,7 +183,7 @@ describe("special piece visual identity", () => {
     const old = JSON.parse(raw);
     delete old.specialPieceGroups;
     raw = JSON.stringify(old);
-    expect(loadSavedGame()?.specialPieceGroups["1-1"]).toBe("legacy-1-1");
+    expect(loadSavedGame("alice")?.specialPieceGroups["1-1"]).toBe("legacy-1-1");
   });
   it("provides seven distinct coats and leaves ordinary cats white", () => {
     const kinds = ["ghost", "line", "echo", "golden", "bomb", "fill", "boost"];

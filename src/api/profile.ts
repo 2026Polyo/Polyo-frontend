@@ -43,10 +43,7 @@ export const profileApi = {
   getById: (userId: string) =>
     request<Profile>(`/api/v1/profile/${encodeURIComponent(userId)}`),
   update: (
-    profile: Omit<
-      Profile,
-      "userId" | "loginId" | "normalBestScore" | "hardBestScore" | "trophyCount"
-    >,
+    profile: Pick<Profile, "nickname" | "avatarBlockId" | "avatarBlockColor" | "avatarBackgroundColor">,
   ) =>
     request<Profile>("/api/v1/profile", {
       method: "PATCH",

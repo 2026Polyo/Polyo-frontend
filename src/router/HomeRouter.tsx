@@ -78,8 +78,8 @@ export default function HomeRouter({
       {profileOpen && (
         <ProfileModal
           user={user}
-          baseLoadout={startScreenProps.baseLoadout}
-          loadoutIds={startScreenProps.loadoutIds}
+          baseLoadout={startScreenProps.deckReady ? startScreenProps.baseLoadout : undefined}
+          loadoutIds={startScreenProps.deckReady ? startScreenProps.loadoutIds : undefined}
           onClose={() => onSetProfileOpen(false)}
           onUserChange={onUserChange}
         />
