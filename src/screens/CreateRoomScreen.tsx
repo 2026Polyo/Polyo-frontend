@@ -1,3 +1,4 @@
+import { SantaSleigh } from "../components/SantaSleigh";
 import { Layers, LoaderCircle, Lock, Plus, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { FormEvent } from "react";
@@ -65,6 +66,7 @@ function CreateRoomScreen({
 
   return (
     <main className="create-room-screen menu-scene" data-game-theme={theme.id}>
+      {theme.id === "theme_christmas" && <SantaSleigh />}
       <header className="room-brand">
         <span className="room-wordmark menu-title">Polyo</span>
       </header>

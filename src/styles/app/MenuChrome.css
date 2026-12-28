@@ -26,6 +26,10 @@
   background: linear-gradient(#f8aacc, #c0b7fa);
 }
 
+:is(.menu-scene, .practice-shell)[data-game-theme="theme_christmas"] {
+  isolation: isolate;
+}
+
 /* Shared menu controls. Theme-specific backgrounds stay on the scene. */
 .menu-title {
   color: #f3fbff;

@@ -1,3 +1,4 @@
+import { SantaSleigh } from "../../components/SantaSleigh";
 import { Trophy } from "lucide-react";
 import { BackButton } from "../../components/MenuControls";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -84,6 +85,7 @@ function RankingScreen({
       className="app-shell menu-scene ranking-shell"
       data-game-theme={themeId}
     >
+      {themeId === "theme_christmas" && <SantaSleigh />}
       <section className="ranking-screen" aria-labelledby="ranking-title">
         <header className="ranking-header">
           <BackButton onClick={onBack} />

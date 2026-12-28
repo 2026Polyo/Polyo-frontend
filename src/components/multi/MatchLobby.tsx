@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { AuthUser } from "../../api";
+import { SantaSleigh } from "../SantaSleigh";
 import { useGameTheme } from "../theme";
 import {
   canSendEmote,
@@ -231,6 +232,7 @@ function MatchLobby({
       className="create-room-screen menu-scene vs-lobby"
       data-game-theme={theme.id}
     >
+      {theme.id === "theme_christmas" && <SantaSleigh />}
       <header className="room-brand vs-lobby-header">
         <span className="room-wordmark menu-title">Polyo</span>
         <span className="room-mode-badge">1 : 1 대전</span>

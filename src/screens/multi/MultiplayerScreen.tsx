@@ -1,3 +1,4 @@
+import { SantaSleigh } from "../../components/SantaSleigh";
 import { BackButton, RefreshButton } from "../../components/MenuControls";
 import ErrorMessage from "../../components/ErrorMessage";
 import {
@@ -64,6 +65,7 @@ function MultiplayerScreen({
       className="create-room-screen menu-scene multiplayer-screen"
       data-game-theme={theme.id}
     >
+      {theme.id === "theme_christmas" && <SantaSleigh />}
       <header className="room-brand">
         <BackButton disabled={lobby.joining} onClick={onBack} />
         <h1 className="menu-title" id="multiplayer-title" ref={headingRef} tabIndex={-1}>

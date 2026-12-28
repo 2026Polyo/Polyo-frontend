@@ -1,3 +1,4 @@
+import { SantaSleigh } from "../components/SantaSleigh";
 import { BackButton, CloseButton } from "../components/MenuControls";
 import {
   useCallback,
@@ -308,6 +309,7 @@ export default function PracticeScreen({
         className={`app-shell play-shell has-cell-mode practice-shell ${selection.cursorPiece ? "has-cursor-piece" : ""}`}
         data-game-theme={themeId}
       >
+        {themeId === "theme_christmas" && <SantaSleigh />}
         <PracticeStage
           className="practice-stage"
           aria-labelledby="practice-title"

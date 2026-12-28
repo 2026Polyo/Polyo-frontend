@@ -2,6 +2,7 @@ import { Flag, Swords, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AuthUser } from "../../api";
 import ErrorMessage from "../../components/ErrorMessage";
+import { SantaSleigh } from "../../components/SantaSleigh";
 import { useReportedError } from "../../hooks/useReportedError";
 import { Board } from "../../components/game";
 import {
@@ -438,6 +439,7 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
         className="create-room-screen menu-scene match-screen"
         data-game-theme={theme.id}
       >
+        {theme.id === "theme_christmas" && <SantaSleigh />}
         <section className={leftRoom ? "match-waiting match-exited" : "match-waiting"}>
           <p
             className={leftRoom ? undefined : "error-message error-message-on-background"}
@@ -459,6 +461,7 @@ function MatchGameScreen({ onExit, room, user }: MatchGameScreenProps) {
         className="create-room-screen menu-scene match-screen"
         data-game-theme={theme.id}
       >
+        {theme.id === "theme_christmas" && <SantaSleigh />}
         <section className="match-waiting">
           <p className="error-message error-message-on-background" role="alert">
             대전에 접속하지 못했어요. {match.fatalError}

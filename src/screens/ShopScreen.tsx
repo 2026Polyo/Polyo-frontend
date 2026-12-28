@@ -1,3 +1,4 @@
+import { SantaSleigh } from "../components/SantaSleigh";
 import { ChristmasGift } from "../components/ChristmasEvent";
 import { BackButton } from "../components/MenuControls";
 import { useRef, useState } from "react";
@@ -95,6 +96,7 @@ export default function ShopScreen({
 
   return (
     <main className="shop-shell menu-scene" data-game-theme={themeId}>
+      {themeId === "theme_christmas" && <SantaSleigh />}
       <ChristmasGift wallet={wallet} onOpened={() => setUnlocked("theme_christmas")} />
       <div className="shop-stage">
         <header className="shop-header">

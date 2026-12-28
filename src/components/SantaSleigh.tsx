@@ -75,6 +75,8 @@ const FrameStrip = styled.div`
     display: block;
     width: 100%;
     aspect-ratio: 548 / 256;
+    filter: brightness(0);
+    opacity: 0.45;
   }
 
   [data-direction] & {
