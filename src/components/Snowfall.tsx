@@ -24,7 +24,7 @@ const surfaces = [
   ".practice-controls", ".practice-palette",
   ".profile-panel", ".deck-panel",
   ".game-settings-menu", ".start-dialog", ".block-reward-panel",
-  ".augment-choice-panel", ".reroll-panel", ".game-over",
+  ".reroll-panel", ".game-over",
 ].join(",");
 
 function weather(canvas: HTMLCanvasElement, banks: HTMLCanvasElement, reduced: boolean) {
