@@ -66,7 +66,7 @@ export function addToStash(stash: PieceTemplate[], piece: PieceTemplate): PieceT
   return [...stash, piece];
 }
 
-export function loadLoadout(userId?: string): string[] {
+function loadLoadout(userId: string): string[] {
   try {
     const raw = localStorage.getItem(accountKey(LOADOUT_KEY, userId));
     const parsed = raw ? JSON.parse(raw) : [];
@@ -74,14 +74,6 @@ export function loadLoadout(userId?: string): string[] {
     return (parsed.filter((id) => typeof id === "string") as string[]).slice(0, MAX_LOADOUT);
   } catch {
     return [];
-  }
-}
-
-export function saveLoadout(ids: string[], userId?: string): void {
-  try {
-    localStorage.setItem(accountKey(LOADOUT_KEY, userId), JSON.stringify(ids.slice(0, MAX_LOADOUT)));
-  } catch {
-    // ignore
   }
 }
 
@@ -97,9 +89,7 @@ export function getLoadoutPieces(stash: PieceTemplate[], loadoutIds: string[]): 
     .filter((piece): piece is PieceTemplate => piece !== undefined);
 }
 
-// The base deck the player carries into the next game — a list of base piece ids, duplicates
-// allowed (to weight the tray), capped to MAX_BASE_DECK. Defaults to the full base catalog.
-export function loadBaseLoadout(userId?: string): string[] {
+function loadBaseLoadout(userId: string): string[] {
   try {
     const raw = localStorage.getItem(accountKey(BASE_LOADOUT_KEY, userId));
     if (!raw) return normalizeBaseLoadout([]);
@@ -114,11 +104,19 @@ export function loadBaseLoadout(userId?: string): string[] {
   }
 }
 
-export function saveBaseLoadout(ids: string[], userId?: string): void {
+// Read only the signed-in account's pre-server deck. Never import unscoped browser data.
+export function legacyLoadout(userId: string) {
+  if (localStorage.getItem(accountKey(BASE_LOADOUT_KEY, userId)) === null &&
+      localStorage.getItem(accountKey(LOADOUT_KEY, userId)) === null) return null;
+  return { deck: loadBaseLoadout(userId), specials: loadLoadout(userId) };
+}
+
+export function clearLegacyLoadout(userId: string) {
   try {
-    localStorage.setItem(accountKey(BASE_LOADOUT_KEY, userId), JSON.stringify(normalizeBaseLoadout(ids)));
+    localStorage.removeItem(accountKey(BASE_LOADOUT_KEY, userId));
+    localStorage.removeItem(accountKey(LOADOUT_KEY, userId));
   } catch {
-    // ignore
+    // A confirmed server deck always takes precedence on the next visit.
   }
 }
 

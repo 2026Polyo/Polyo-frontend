@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Pencil, Save } from "lucide-react";
 import { PIECE_COLORS, PIECES, getPieceTemplate } from "../mocks/gameData";
 import { profileApi, type AuthUser, type Profile } from "../api";
+import { specialFromId } from "../features/blockUnlockSync";
 import { PieceShape } from "./piece";
 import { createPieceInstance } from "../utils/pieceUtils";
 import ErrorMessage from "./ErrorMessage";
@@ -47,8 +48,8 @@ function ProfileModal({
   user,
   profileUserId,
   readOnly = false,
-  baseLoadout = [],
-  loadoutIds = [],
+  baseLoadout,
+  loadoutIds,
   onClose,
   onUserChange,
 }: Props) {
@@ -60,24 +61,18 @@ function ProfileModal({
   const [background, setBackground] = useState(DEFAULT.avatarBackgroundColor);
   const [error, setError] = useReportedError();
   const [saving, setSaving] = useState(false);
-  const currentBase = useMemo(
-    () => (baseLoadout.length ? baseLoadout : profile.equippedBaseBlocks),
-    [baseLoadout, profile.equippedBaseBlocks],
-  );
-  const currentSpecial = useMemo(
-    () => (loadoutIds.length ? loadoutIds : profile.equippedSpecialBlocks),
-    [loadoutIds, profile.equippedSpecialBlocks],
-  );
+  const currentBase = baseLoadout ?? profile.equippedBaseBlocks;
+  const currentSpecial = loadoutIds ?? profile.equippedSpecialBlocks;
   const avatar = getPieceTemplate(blockId) ?? PIECES[0];
   const deckPieces = useMemo(
     () =>
       [...currentBase, ...currentSpecial]
         .map((id, index) => {
-          const piece = getPieceTemplate(id);
+          const piece = getPieceTemplate(id) ?? specialFromId(id);
           return piece
             ? createPieceInstance({
                 ...piece,
-                color: PIECE_COLORS[index % PIECE_COLORS.length],
+                color: piece.color ?? PIECE_COLORS[index % PIECE_COLORS.length],
               })
             : null;
         })
@@ -109,8 +104,6 @@ function ProfileModal({
         avatarBlockId: blockId,
         avatarBlockColor: blockColor,
         avatarBackgroundColor: background,
-        equippedBaseBlocks: currentBase,
-        equippedSpecialBlocks: currentSpecial,
       });
       setProfile(next);
       setError(null);
