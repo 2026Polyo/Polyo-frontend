@@ -110,14 +110,10 @@
 .ranking-results > .ranking-list {
   display: grid;
   flex: 1 1 0;
-  grid-template-rows: repeat(10, minmax(30px, 1fr));
+  grid-template-rows: repeat(7, minmax(30px, 1fr));
   grid-auto-rows: minmax(30px, 1fr);
   min-height: 0;
   overflow-y: auto;
-}
-
-.ranking-results > .ranking-list.has-podium {
-  grid-template-rows: repeat(7, minmax(30px, 1fr));
 }
 
 .ranking-results.is-loading {
@@ -232,6 +228,20 @@
 .ranking-row:focus-visible { background: hsl(200 92% 64% / 0.12); outline: none; }
 .ranking-row:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 
+/* Unclaimed ranks keep their slot but do not react like a player's entry. */
+.ranking-podium-player.is-empty,
+.ranking-row.is-empty {
+  cursor: default;
+  pointer-events: none;
+}
+
+.ranking-row.is-empty .ranking-nickname,
+.ranking-row.is-empty .ranking-score,
+.ranking-podium-player.is-empty .ranking-podium-name,
+.ranking-podium-player.is-empty .ranking-podium-score {
+  color: var(--text-muted);
+}
+
 .ranking-row:last-child {
   border-bottom: 0;
 }
@@ -320,11 +330,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-.ranking-state {
-  color: var(--text-muted);
+/* Loading and empty states, read by screen readers only. */
+.ranking-sr-only {
+  clip-path: inset(50%);
+  height: 1px;
   margin: 0;
-  padding: 56px 12px;
-  text-align: center;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
 }
 
 .ranking-error {
