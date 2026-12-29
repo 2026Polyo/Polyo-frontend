@@ -17,6 +17,7 @@ export function useShopAccount(userId: string | undefined) {
   const [pending, setPending] = useState(false);
   const request = useRef(0);
   const busy = useRef(false);
+  const refreshQueued = useRef(false);
 
   async function load(
     action: () => Promise<ShopAccount>,
@@ -45,11 +46,17 @@ export function useShopAccount(userId: string | undefined) {
       if (request.current === current) {
         busy.current = false;
         setPending(false);
+        if (refreshQueued.current) {
+          refreshQueued.current = false;
+          void refresh();
+        }
       }
     }
   }
 
   function refresh() {
+    // 상점 진입 중 게임 종료가 확정되면 진행 중인 조회 뒤에 최신 상태를 한 번 더 읽는다.
+    if (busy.current) refreshQueued.current = true;
     return load(
       creditApi.getShopAccount,
       "보유 코인과 테마를 불러오지 못했습니다.",
@@ -64,6 +71,7 @@ export function useShopAccount(userId: string | undefined) {
     return () => {
       ++request.current;
       busy.current = false;
+      refreshQueued.current = false;
     };
   }, [userId]);
 
