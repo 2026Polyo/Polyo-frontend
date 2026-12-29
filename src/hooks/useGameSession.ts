@@ -677,8 +677,7 @@ export function useGameSession(
 
     scoreSavedRef.current = true;
     if (gameMode === "hard") {
-      // 하드모드 최고점은 서버가 게임 종료 시 직접 기록한다. 화면 표시만 맞춘다.
-      onScoreSaved?.();
+      // 하드모드는 서버가 종료를 확인한 뒤 상점의 선물 상태를 갱신한다.
       setDatabaseBestScores((current) => ({
         ...current,
         hardBestScore: Math.max(current.hardBestScore, score),
@@ -874,6 +873,7 @@ export function useGameSession(
           { gameId: server.gameId, mode: "hard" },
           async (gameId) => {
             await creditApi.finishHardGame(gameId);
+            onScoreSaved?.();
             return creditApi.claimGameReward(gameId);
           },
         ),
