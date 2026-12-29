@@ -144,12 +144,12 @@ function resolveMarkUpdate(
 }
 
 export function useGameSession(
-  isAuthenticated = false,
-  themeId: GameThemeId = "theme_classic",
-  userId?: string,
+  isAuthenticated: boolean,
+  themeId: GameThemeId,
+  userId: string,
   onScoreSaved?: () => void,
 ) {
-  const [initialGame] = useState(loadSavedGame);
+  const [initialGame] = useState(() => loadSavedGame(userId));
   // 서버 검증용 일반모드 기록과 그 기록을 다시 실행한 상태. 하드모드나 기록 없이 저장된 판에서는 null.
   const replayRef = useRef<{
     log: NormalReplayLog;
@@ -304,15 +304,14 @@ export function useGameSession(
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [gamePhase, setGamePhase] = useState<GamePhase>("start");
   const {
-    addBaseBlock,
-    addSpecialToDeck,
+    commitDeck,
+    deckReady,
+    deckLoadFailed,
+    retryDeck,
     addSpecialToStash,
     availableBaseIds,
     baseLoadout,
     loadoutIds,
-    randomizeDeck,
-    removeBaseBlock,
-    removeSpecialFromDeck,
     specialStash,
     unlockedBlocks,
     unlockSyncFailed,
@@ -602,7 +601,7 @@ export function useGameSession(
 
   useEffect(() => {
     if (!isPlaying || isClearing) return;
-    saveCurrentGame({
+    saveCurrentGame(userId, {
       rngState,
       gameMode,
       bonusTime,
@@ -642,6 +641,7 @@ export function useGameSession(
         console.error("일반모드 검증 기록과 화면 상태가 다릅니다:", mismatch);
     }
   }, [
+    userId,
     gameMode,
     rngState,
     isClearing,
@@ -911,7 +911,7 @@ export function useGameSession(
 
   function selectGameMode(mode: GameMode) {
     audio.resume();
-    const saved = mode === "normal" ? loadSavedGame() : null;
+    const saved = mode === "normal" ? loadSavedGame(userId) : null;
     if (
       saved &&
       saved.gameMode === "normal" &&
@@ -965,7 +965,7 @@ export function useGameSession(
     resetHardGame();
     clearGameState();
     setGamePhase("start");
-    if (gameMode === "normal") clearSavedGame();
+    if (gameMode === "normal") clearSavedGame(userId);
   }
 
   function goHomeFromSettings() {
@@ -1311,8 +1311,10 @@ export function useGameSession(
       maxSpecial: MAX_LOADOUT,
       score,
       stash: specialStash,
-      onAddBase: addBaseBlock,
-      onAddSpecial: addSpecialToDeck,
+      onSaveDeck: commitDeck,
+      deckReady,
+      deckLoadFailed,
+      retryDeck,
       onCloseDeck: () => navigate("/", { replace: true }),
       onContinue: () => {
         audio.resume();
@@ -1326,9 +1328,6 @@ export function useGameSession(
         audio.resume();
         navigate("/deck");
       },
-      onRemoveBase: removeBaseBlock,
-      onRemoveSpecial: removeSpecialFromDeck,
-      onRandomizeDeck: randomizeDeck,
     };
   }
 

@@ -51,7 +51,7 @@ export async function requestWithToken<T>(
   } catch {
     throw new ApiRequestError("서버에 연결할 수 없습니다.", null, 0, true);
   }
-  if (response.status === 401) notifyAuthExpired();
+  if (response.status === 401 && localStorage.getItem(AUTH_TOKEN_KEY) === token) notifyAuthExpired();
   const result = (await response
     .json()
     .catch(() => null)) as ApiResponse<T> | null;

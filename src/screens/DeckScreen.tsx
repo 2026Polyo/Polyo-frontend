@@ -1,4 +1,5 @@
 import { BranchKnot, ChristmasTree, TreeSpace, WinterDeck, ornament } from "../components/ChristmasTree";
+import { shuffle } from "../utils/shuffle";
 import { useTreeDeck } from "../hooks/useTreeDeck";
 import { useDragPosition } from "../hooks/useDragPosition";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
@@ -42,10 +43,26 @@ function fit(layout: PlacedPiece[], width: number, height: number, anchor: Point
 
 const middle = { x: 0.5, y: 0.5 };
 
-export default function DeckScreen({
-  userId = "guest", availableBaseIds, baseLoadout, loadoutIds, stash, maxBase, maxSpecial,
-  onAddBase, onRemoveBase, onAddSpecial, onRemoveSpecial, onRandomizeDeck, onCloseDeck,
-}: GameSessionResult["startScreenProps"] & { userId?: string }) {
+type DeckProps = GameSessionResult["startScreenProps"] & { userId: string };
+
+export default function DeckScreen(props: DeckProps) {
+  if (props.deckReady) return <DeckEditor {...props} />;
+  return (
+    <main className="deck-screen menu-scene deck-loading">
+      <BackButton onClick={props.onCloseDeck} />
+      <p role="status">{props.deckLoadFailed ? "덱을 불러오지 못했습니다." : "덱을 불러오는 중입니다."}</p>
+      {props.deckLoadFailed && <button className="menu-button menu-primary" onClick={props.retryDeck}>다시 시도</button>}
+    </main>
+  );
+}
+
+function DeckEditor({
+  userId, availableBaseIds, baseLoadout, loadoutIds, stash, maxBase, maxSpecial,
+  onSaveDeck, onCloseDeck,
+}: DeckProps) {
+  const [draft, setDraft] = useState(() => [...baseLoadout, ...loadoutIds]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const theme = useGameTheme();
   const christmas = theme.id === "theme_christmas";
   const Screen = christmas ? WinterDeck : "main";
@@ -72,10 +89,10 @@ export default function DeckScreen({
       ...piece, color: piece.color ?? PIECE_COLORS[index % PIECE_COLORS.length],
     }));
   }, [availableBaseIds, stash]);
-  const tree = useTreeDeck(christmas, userId, catalog, size, maxBase, maxSpecial);
-  const currentDeck = useMemo(() => [...baseLoadout, ...loadoutIds]
+  const tree = useTreeDeck(christmas, userId, catalog, size, maxBase, maxSpecial, draft);
+  const currentDeck = useMemo(() => draft
     .map(id => catalog.find(piece => piece.id === id))
-    .filter((piece): piece is PieceInstance => !!piece), [baseLoadout, loadoutIds, catalog]);
+    .filter((piece): piece is PieceInstance => !!piece), [draft, catalog]);
   const selected = christmas ? tree.pieces : currentDeck;
   const layout = useMemo(() => {
     if (christmas) return selected.map(piece => ({ piece, x: 0, y: 0 }));
@@ -129,22 +146,26 @@ export default function DeckScreen({
     return () => animation.cancel();
   }, [placed]);
 
-  function finishDeck() {
-    if (christmas) {
-      for (const id of baseLoadout) onRemoveBase(id);
-      for (const id of loadoutIds) onRemoveSpecial(id);
-      for (const piece of selected) {
-        if (piece.special) onAddSpecial(piece.id);
-        else onAddBase(piece.id);
-      }
+  async function finishDeck() {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await onSaveDeck({
+        deck: selected.filter(piece => !piece.special).map(piece => piece.id),
+        specials: selected.filter(piece => piece.special).map(piece => piece.id),
+      });
+      if (christmas) tree.saveLayout();
+      onCloseDeck();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "덱을 저장하지 못했습니다.");
+      setSaving(false);
     }
-    onCloseDeck();
   }
 
   function remove(piece: PieceInstance) {
     if (christmas) return tree.remove(piece.id);
-    if (piece.special) onRemoveSpecial(piece.id);
-    else onRemoveBase(piece.id);
+    setDraft(ids => ids.filter(id => id !== piece.id));
     setPlaced([]);
   }
 
@@ -207,9 +228,7 @@ export default function DeckScreen({
     const next = [...remaining, attach(remaining, piece, aim)];
     arrival.current = point ? { id: piece.id, point } : null;
     if (!existing) {
-      if (replaced) remove(replaced.piece);
-      if (piece.special) onAddSpecial(piece.id);
-      else onAddBase(piece.id);
+      setDraft(ids => [...ids.filter(id => id !== replaced?.piece.id), piece.id]);
     }
     setPlaced(next);
   }
@@ -283,13 +302,14 @@ export default function DeckScreen({
       onKeyDown={event => { if (event.key === "Escape") { cancelDrag(); setSwap(null); } }}>
       {christmas && <><WinterLandscape /><Snowman /><SantaSleigh /></>}
       <header className="builder-header">
-        <BackButton onClick={onCloseDeck} />
+        <BackButton disabled={saving} onClick={onCloseDeck} />
         <h1 className="menu-title">덱 구성</h1>
-        <button className="menu-button menu-primary" disabled={basicCount !== maxBase || !!clearingId} onClick={finishDeck}>
-          <Check size={18} /> 완료
+        <button className="menu-button menu-primary" disabled={saving || basicCount !== maxBase || !!clearingId} onClick={finishDeck}>
+          <Check size={18} /> {saving ? "저장 중" : "완료"}
         </button>
       </header>
-      <div className="builder-body">
+      {error && <p className="deck-save-error" role="alert">{error} 완료를 눌러 다시 시도하세요.</p>}
+      <div className="builder-body" inert={saving}>
         <section className="builder-workspace">
           <div className="builder-toolbar">
             <h2>내 덱</h2>
@@ -299,7 +319,10 @@ export default function DeckScreen({
               setSwap(null);
               setPlaced([]);
               if (christmas) tree.randomize();
-              else onRandomizeDeck();
+              else setDraft([
+                ...shuffle(availableBaseIds).slice(0, maxBase),
+                ...shuffle(stash.map(piece => piece.id)).slice(0, maxSpecial),
+              ]);
             }}><Shuffle size={16} /> 랜덤 덱 구성</button>
           </div>
           <Space className="builder-space" ref={space} data-intro={tree.intro || undefined}>

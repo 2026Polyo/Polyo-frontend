@@ -5,7 +5,7 @@ import {
 } from "../bonusTime";
 import { EMPTY_BOARD } from "../../mocks/gameData";
 import { createPieceInstance } from "../../utils/pieceUtils";
-import { isValidTray, loadSavedGame, saveCurrentGame } from "../savedGame";
+import { clearSavedGame, isValidTray, loadSavedGame, saveCurrentGame } from "../savedGame";
 import { createInitialAugmentState } from "../augments";
 import { rerollCandidates, rerollOnePiece, rerollSlots, deckPieceInstances } from "../../utils/tray";
 import type { Tray } from "../../types";
@@ -77,14 +77,21 @@ describe("bonus time", () => {
 
   it("persists mode, bonus progress, remaining time and the original tray", () => {
     const storage = new Map<string, string>();
-    vi.stubGlobal("localStorage", { getItem: (key: string) => storage.get(key), setItem: (key: string, value: string) => storage.set(key, value) });
+    vi.stubGlobal("localStorage", { getItem: (key: string) => storage.get(key), removeItem: (key: string) => storage.delete(key), setItem: (key: string, value: string) => storage.set(key, value) });
     const bonusTime = { placements: 0, remainingMs: 2300, regularTray };
-    saveCurrentGame({ gameMode: "normal", bonusTime, board: EMPTY_BOARD, augmentState: createInitialAugmentState(), bombCells: new Set(), boostCells: new Set(), ghostCells: new Set(), goldenCells: new Set(), deck: [], itemSlots: [null, null, null], score: 10, specialPieces: [], specialsGranted: 0, tray: createBonusTray(), undoSnapshot: null });
-    expect(loadSavedGame()).toMatchObject({ gameMode: "normal", bonusTime });
+    saveCurrentGame("alice", { gameMode: "normal", bonusTime, board: EMPTY_BOARD, augmentState: createInitialAugmentState(), bombCells: new Set(), boostCells: new Set(), ghostCells: new Set(), goldenCells: new Set(), deck: [], itemSlots: [null, null, null], score: 10, specialPieces: [], specialsGranted: 0, tray: createBonusTray(), undoSnapshot: null });
+    expect(loadSavedGame("alice")).toMatchObject({ gameMode: "normal", bonusTime });
     const [key, value] = [...storage][0];
-    saveCurrentGame({ gameMode: "hard", bonusTime: createBonusTimeState(), board: EMPTY_BOARD, augmentState: createInitialAugmentState(), bombCells: new Set(), boostCells: new Set(), ghostCells: new Set(), goldenCells: new Set(), deck: [], itemSlots: [null, null, null], score: 999, specialPieces: [], specialsGranted: 0, tray: createBonusTray(), undoSnapshot: null });
+    storage.set("block-blast-current-game", value);
+    expect(loadSavedGame("bob")).toBeNull();
+    storage.set("block-blast-current-game:user:bob", JSON.stringify({ ...JSON.parse(value), score: 42 }));
+    expect(loadSavedGame("bob")?.score).toBe(42);
+    clearSavedGame("bob");
+    expect(loadSavedGame("bob")).toBeNull();
+    expect(loadSavedGame("alice")?.score).toBe(10);
+    saveCurrentGame("alice", { gameMode: "hard", bonusTime: createBonusTimeState(), board: EMPTY_BOARD, augmentState: createInitialAugmentState(), bombCells: new Set(), boostCells: new Set(), ghostCells: new Set(), goldenCells: new Set(), deck: [], itemSlots: [null, null, null], score: 999, specialPieces: [], specialsGranted: 0, tray: createBonusTray(), undoSnapshot: null });
     expect(storage.get(key)).toBe(value); // Hard mode cannot overwrite the resumable normal game.
     storage.set(key, JSON.stringify({ ...JSON.parse(value), gameMode: "hard" }));
-    expect(loadSavedGame()).toBeNull();
+    expect(loadSavedGame("alice")).toBeNull();
   });
 });

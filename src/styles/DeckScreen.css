@@ -18,6 +18,27 @@
   color: var(--deck-ink);
   user-select: none;
 }
+.deck-screen.deck-loading {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  background: var(--deck-background);
+}
+.deck-save-error {
+  position: absolute;
+  z-index: 4;
+  top: 90px;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 90%;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: #fff1f0;
+  color: #902024;
+  text-align: center;
+}
 .builder-header, .builder-body {
   max-width: 1180px;
   margin: auto;

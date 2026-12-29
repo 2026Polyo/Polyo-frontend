@@ -49,9 +49,9 @@ describe("normal turns", () => {
     });
     const state = initial(89, getDeckPieces(DEFAULT_DECK));
     state.tray = [null, null, state.tray[2]];
-    saveCurrentGame({ ...state, gameMode: "normal", deck: DEFAULT_DECK,
+    saveCurrentGame("alice", { ...state, gameMode: "normal", deck: DEFAULT_DECK,
       specialPieces: [], specialsGranted: 0, undoSnapshot: null });
-    const saved = loadSavedGame()!;
+    const saved = loadSavedGame("alice")!;
     const move = { slot: 2, row: 0, col: 0 };
     const resumed = playTurn({ ...state, tray: saved.tray, rngState: saved.rngState!,
       board: saved.board, deck: getDeckPieces(saved.deck) }, move);

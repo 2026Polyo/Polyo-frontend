@@ -20,22 +20,30 @@ function readSlots(key: string) {
 }
 
 export function useTreeDeck(enabled: boolean, userId: string, catalog: PieceInstance[],
-  size: { width: number; height: number }, maxBase: number, maxSpecial: number) {
+  size: { width: number; height: number }, maxBase: number, maxSpecial: number, equipped: string[]) {
   const key = `polyo:christmas-tree:v1:${userId}`;
   const reduced = useReducedMotion();
   const [saved] = useState(() => enabled ? readSlots(key) : null);
-  const [slots, setSlots] = useState<Slots>(() => saved ?? Array(branchCount).fill(null));
+  const [slots, setSlots] = useState<Slots>(() => {
+    // Branch positions are cosmetic. A local layout must never replace the server deck.
+    if (saved && saved.filter(Boolean).length === equipped.length && equipped.every(id => saved.includes(id))) {
+      return saved;
+    }
+    return Array.from({ length: branchCount }, (_, i) => equipped[i] ?? null);
+  });
   const [intro, setIntro] = useState(() =>
     enabled && !reduced && (!saved || treeIntroPreviews?.has(userId) === true));
   const [nearest, setNearest] = useState<number | null>(null);
   const [added, setAdded] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!enabled) return;
-    treeIntroPreviews?.delete(userId);
+    if (enabled) treeIntroPreviews?.delete(userId);
+  }, [enabled, userId]);
+
+  function saveLayout() {
     try { localStorage.setItem(key, JSON.stringify(slots)); }
-    catch { /* Editing still works for the current visit. */ }
-  }, [enabled, key, slots, userId]);
+    catch { /* The equipped blocks are already saved on the server. */ }
+  }
   useEffect(() => {
     if (!intro) return;
     const timer = setTimeout(() => setIntro(false), 1380);
@@ -82,7 +90,7 @@ export function useTreeDeck(enabled: boolean, userId: string, catalog: PieceInst
     setAdded(null);
   }
   return {
-    intro, nearest, setNearest, added, pieces, slots, targets, closest, hang, randomize,
+    intro, nearest, setNearest, added, pieces, slots, targets, closest, hang, randomize, saveLayout,
     remove: (id: string) => setSlots(current => current.map(item => item === id ? null : item)),
   };
 }
